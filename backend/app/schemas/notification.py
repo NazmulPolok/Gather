@@ -52,6 +52,6 @@ class UserSearchResult(BaseModel):
     last_name: str
     nickname: str | None = None
     avatar_url: str | None = None
-    friend_status: Literal["none", "pending_sent", "pending_received", "friends", "blocked"] = "none"
+    friend_status: Literal["none", "pending_sent", "pending_received", "friends", "blocked", "self"] = "none"
     request_id: int | None = None
 

@@ -564,21 +564,46 @@ def search_users(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[UserSearchResult]:
-    query_str = q.strip().lower()
-    if not query_str:
+    raw_query = q.strip()
+    if not raw_query:
         return []
+
+    clean_query = raw_query.lstrip("@").strip().lower()
+    if not clean_query:
+        return []
+
+    terms = clean_query.split()
+
+    conditions = [
+        func.lower(User.username).contains(clean_query),
+        func.lower(User.first_name).contains(clean_query),
+        func.lower(User.last_name).contains(clean_query),
+        func.lower(func.coalesce(User.email, "")).contains(clean_query),
+        func.lower(func.coalesce(User.nickname, "")).contains(clean_query),
+        func.lower(func.concat(User.first_name, " ", User.last_name)).contains(clean_query),
+        func.lower(func.concat(User.last_name, " ", User.first_name)).contains(clean_query),
+    ]
+
+    if len(terms) > 1:
+        from sqlalchemy import and_
+        term_conds = [
+            or_(
+                func.lower(User.username).contains(t),
+                func.lower(User.first_name).contains(t),
+                func.lower(User.last_name).contains(t),
+                func.lower(func.coalesce(User.nickname, "")).contains(t),
+            )
+            for t in terms
+        ]
+        conditions.append(and_(*term_conds))
 
     matched_users = db.scalars(
         select(User)
-        .where(
-            User.id != current_user.id,
-            or_(
-                func.lower(User.username).contains(query_str),
-                func.lower(User.first_name).contains(query_str),
-                func.lower(User.last_name).contains(query_str),
-                func.lower(User.email).contains(query_str),
-                func.lower(User.nickname).contains(query_str),
-            ),
+        .where(or_(*conditions))
+        .order_by(
+            # Exact username match first, then current user at bottom or top
+            func.lower(User.username) == clean_query,
+            User.created_at.desc(),
         )
         .limit(limit)
     ).all()
@@ -586,7 +611,7 @@ def search_users(
     if not matched_users:
         return []
 
-    user_ids = [u.id for u in matched_users]
+    user_ids = [u.id for u in matched_users if u.id != current_user.id]
 
     friendships = db.scalars(
         select(Friendship).where(
@@ -595,7 +620,7 @@ def search_users(
                 (Friendship.addressee_id == current_user.id) & (Friendship.requester_id.in_(user_ids)),
             )
         )
-    ).all()
+    ).all() if user_ids else []
 
     f_map: dict[int, Friendship] = {}
     for f in friendships:
@@ -604,6 +629,21 @@ def search_users(
 
     results: list[UserSearchResult] = []
     for u in matched_users:
+        if u.id == current_user.id:
+            results.append(
+                UserSearchResult(
+                    id=u.id,
+                    username=u.username,
+                    first_name=u.first_name,
+                    last_name=u.last_name,
+                    nickname=u.nickname,
+                    avatar_url=u.avatar_url,
+                    friend_status="self",
+                    request_id=None,
+                )
+            )
+            continue
+
         f = f_map.get(u.id)
         friend_status = "none"
         req_id = None

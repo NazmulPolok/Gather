@@ -90,6 +90,14 @@ export type AuthResponse = {
   user: AuthUser
 }
 
+export type DirectPeer = {
+  id: number
+  username: string
+  first_name: string
+  last_name: string
+  avatar_url?: string | null
+}
+
 export type Group = {
   id: number
   name: string
@@ -102,6 +110,7 @@ export type Group = {
   is_archived_by?: number[]
   is_muted_by?: number[]
   pinned_message_id?: number | null
+  direct_peer?: DirectPeer | null
 }
 
 export type Member = {
@@ -321,7 +330,7 @@ export interface UserSearchResult {
   last_name: string
   nickname?: string | null
   avatar_url?: string | null
-  friend_status: 'none' | 'pending_sent' | 'pending_received' | 'friends' | 'blocked'
+  friend_status: 'none' | 'pending_sent' | 'pending_received' | 'friends' | 'blocked' | 'self'
   request_id?: number | null
 }
 
@@ -476,7 +485,10 @@ export const api = {
   },
   removeAvatar: (token: string) => request<AuthUser>('/api/auth/avatar', { method: 'DELETE' }, token),
   groups: (token: string) => request<Group[]>('/api/groups', {}, token),
-  createGroup: (token: string, name: string, join_policy: Group['join_policy']) => request<Group>('/api/groups', { method: 'POST', body: JSON.stringify({ name, join_policy }) }, token),
+  createGroup: (token: string, name: string, join_policy: Group['join_policy'], group_type?: Group['group_type']) =>
+    request<Group>('/api/groups', { method: 'POST', body: JSON.stringify({ name, join_policy, group_type: group_type || 'group' }) }, token),
+  getOrCreateDirectChat: (token: string, peerId: number) =>
+    request<Group>(`/api/groups/direct/${peerId}`, { method: 'POST' }, token),
   updateGroup: (token: string, groupId: number, data: { name?: string; join_policy?: Group['join_policy']; avatar_url?: string | null }) => request<Group>(`/api/groups/${groupId}`, { method: 'PATCH', body: JSON.stringify(data) }, token),
   uploadGroupAvatar: (token: string, groupId: number, file: File) => {
     const formData = new FormData()

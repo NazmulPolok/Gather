@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, api } from './api/client'
-import type { AuthResponse, AuthUser, NotificationItem } from './api/client'
+import type { AuthResponse, AuthUser, NotificationItem, UserSearchResult } from './api/client'
 import { AuthForm } from './auth/AuthForm'
 import { ChatHome } from './chat/ChatHome'
 import { NewsFeed } from './feed/NewsFeed'
@@ -50,6 +50,43 @@ export default function App() {
   // User Shop state & trigger from Settings
   const [userShop, setUserShop] = useState<UserShop | null>(null)
   const [openShopModalTrigger, setOpenShopModalTrigger] = useState(false)
+  const [pendingDirectChatPeer, setPendingDirectChatPeer] = useState<AuthUser | null>(null)
+
+  const handleOpenChatWithPeer = useCallback((peer?: AuthUser) => {
+    if (peer) {
+      setPendingDirectChatPeer(peer)
+    }
+    setCurrentView('chat')
+  }, [])
+
+  // Header search state & effect
+  const [headerSearchQuery, setHeaderSearchQuery] = useState('')
+  const [headerSearchResults, setHeaderSearchResults] = useState<UserSearchResult[]>([])
+  const [isHeaderSearching, setIsHeaderSearching] = useState(false)
+  const [showHeaderDropdown, setShowHeaderDropdown] = useState(false)
+
+  useEffect(() => {
+    const q = headerSearchQuery.trim()
+    if (!q || !token) {
+      setHeaderSearchResults([])
+      setIsHeaderSearching(false)
+      return
+    }
+
+    setIsHeaderSearching(true)
+    const timer = setTimeout(async () => {
+      try {
+        const results = await api.searchUsers(token, q, 6)
+        setHeaderSearchResults(results)
+      } catch {
+        setHeaderSearchResults([])
+      } finally {
+        setIsHeaderSearching(false)
+      }
+    }, 250)
+
+    return () => clearTimeout(timer)
+  }, [headerSearchQuery, token])
 
   // Fetch authenticated user's shop from backend
   useEffect(() => {
@@ -164,7 +201,7 @@ export default function App() {
             <span className="brand-mark">g</span>gather
           </a>
           {token && user && (
-            <div className="fb-header-search-wrap">
+            <div className="fb-header-search-wrap" style={{ position: 'relative' }}>
               <span className="fb-search-lens">
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
                   <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/>
@@ -174,12 +211,158 @@ export default function App() {
                 type="text"
                 className="fb-header-search-input"
                 placeholder="Search Gather..."
-                onClick={() => {
-                  if (currentView !== 'feed' && currentView !== 'shop') {
-                    setCurrentView('feed')
-                  }
+                value={headerSearchQuery}
+                onChange={e => {
+                  setHeaderSearchQuery(e.target.value)
+                  setShowHeaderDropdown(true)
+                }}
+                onFocus={() => {
+                  if (headerSearchQuery.trim()) setShowHeaderDropdown(true)
                 }}
               />
+              {headerSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHeaderSearchQuery('')
+                    setHeaderSearchResults([])
+                    setShowHeaderDropdown(false)
+                  }}
+                  style={{
+                    position: 'absolute',
+                    right: '8px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    color: '#64748b',
+                    fontSize: '13px',
+                    lineHeight: 1,
+                    padding: '4px',
+                  }}
+                  aria-label="Clear search"
+                >
+                  ✕
+                </button>
+              )}
+
+              {/* Floating Live Search Dropdown */}
+              {showHeaderDropdown && headerSearchQuery.trim() && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 6px)',
+                    left: 0,
+                    width: '320px',
+                    maxHeight: '380px',
+                    overflowY: 'auto',
+                    background: 'var(--surface-bg, #ffffff)',
+                    border: '1px solid var(--border-color, #e2e8f0)',
+                    borderRadius: '12px',
+                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15)',
+                    zIndex: 1000,
+                    padding: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 8px', borderBottom: '1px solid var(--border-color, #f1f5f9)', marginBottom: '4px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Search Results
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowHeaderDropdown(false)}
+                      style={{ background: 'none', border: 'none', fontSize: '11px', color: '#94a3b8', cursor: 'pointer' }}
+                    >
+                      Close
+                    </button>
+                  </div>
+
+                  {isHeaderSearching ? (
+                    <div style={{ padding: '16px', textAlign: 'center', fontSize: '12px', color: '#64748b' }}>
+                      <span className="spinner" style={{ width: '14px', height: '14px', display: 'inline-block', marginRight: '6px' }} /> Searching users…
+                    </div>
+                  ) : headerSearchResults.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      {headerSearchResults.map(res => {
+                        const name = res.nickname || `${res.first_name || ''} ${res.last_name || ''}`.trim() || res.username
+                        const peerUser: AuthUser = {
+                          id: res.id,
+                          username: res.username,
+                          email: '',
+                          first_name: res.first_name || '',
+                          last_name: res.last_name || '',
+                          nickname: res.nickname,
+                          avatar_url: res.avatar_url,
+                        }
+                        const isSelf = res.friend_status === 'self' || res.id === user.id
+
+                        return (
+                          <div
+                            key={res.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '8px',
+                              borderRadius: '8px',
+                              background: 'transparent',
+                              border: '1px solid transparent',
+                              transition: 'background 0.15s',
+                            }}
+                            className="hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            <div
+                              onClick={() => {
+                                setProfileUsername(res.username)
+                                setCurrentView('profile')
+                                setShowHeaderDropdown(false)
+                              }}
+                              style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, cursor: 'pointer', flex: 1 }}
+                              title={`View ${name}'s profile`}
+                            >
+                              <UserAvatar avatarUrl={res.avatar_url} fallback={name} size={32} />
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-color, #0f172a)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {name} {isSelf && <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 400 }}>(You)</span>}
+                                </div>
+                                <div style={{ fontSize: '11px', color: '#64748b' }}>@{res.username}</div>
+                              </div>
+                            </div>
+                            {!isSelf && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleOpenChatWithPeer(peerUser)
+                                  setShowHeaderDropdown(false)
+                                }}
+                                style={{
+                                  padding: '4px 10px',
+                                  fontSize: '11px',
+                                  fontWeight: 600,
+                                  color: '#ffffff',
+                                  background: '#2563eb',
+                                  border: 'none',
+                                  borderRadius: '6px',
+                                  cursor: 'pointer',
+                                  flexShrink: 0,
+                                  marginLeft: '6px',
+                                }}
+                              >
+                                Chat
+                              </button>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <div style={{ padding: '16px', textAlign: 'center', fontSize: '12px', color: '#64748b' }}>
+                      No accounts found matching "{headerSearchQuery}".
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -358,7 +541,7 @@ export default function App() {
           <NewsFeed
             token={token}
             user={user}
-            onOpenGroupChat={() => setCurrentView('chat')}
+            onOpenGroupChat={handleOpenChatWithPeer}
             onOpenProfile={(username) => {
               setProfileUsername(username)
               setCurrentView('profile')
@@ -373,7 +556,7 @@ export default function App() {
             targetUsername={profileUsername || user.username}
             onUserUpdated={setUser}
             onBackToFeed={() => setCurrentView('feed')}
-            onOpenChat={() => setCurrentView('chat')}
+            onOpenChat={handleOpenChatWithPeer}
             onOpenProfile={(username) => {
               setProfileUsername(username)
               setCurrentView('profile')
@@ -387,6 +570,8 @@ export default function App() {
             onNotificationHandled={handleNotificationHandled}
             unreadGroups={unreadGroups}
             onUnreadGroups={handleUnreadGroups}
+            pendingDirectChatPeer={pendingDirectChatPeer}
+            onPendingDirectChatHandled={() => setPendingDirectChatPeer(null)}
           />
         )
       ) : (

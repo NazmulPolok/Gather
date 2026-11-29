@@ -10,6 +10,7 @@ import {
   type Message,
   type NotificationItem,
   type ApiProduct,
+  type UserSearchResult,
 } from '../api/client'
 import { GroupAvatar } from '../components/GroupAvatar'
 import { UserAvatar } from '../components/UserAvatar'
@@ -233,6 +234,8 @@ export function ChatHome({
   onNotificationHandled,
   unreadGroups,
   onUnreadGroups,
+  pendingDirectChatPeer,
+  onPendingDirectChatHandled,
 }: {
   token: string
   user: AuthUser
@@ -240,6 +243,8 @@ export function ChatHome({
   onNotificationHandled: () => void
   unreadGroups: Record<number, number>
   onUnreadGroups: (counts: Record<number, number>) => void
+  pendingDirectChatPeer?: AuthUser | null
+  onPendingDirectChatHandled?: () => void
 }) {
   const [groups, setGroups] = useState<Group[]>([])
   const [activeGroup, setActiveGroup] = useState<Group | null>(null)
@@ -299,9 +304,11 @@ export function ChatHome({
     }
   })
 
-  // Confirmed Profile Friends & Search
+  // Confirmed Profile Friends & Platform-Wide User Search
   const [confirmedFriends, setConfirmedFriends] = useState<AuthUser[]>([])
   const [chatSearchQuery, setChatSearchQuery] = useState('')
+  const [matchingUsers, setMatchingUsers] = useState<UserSearchResult[]>([])
+  const [isSearchingUsers, setIsSearchingUsers] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -312,6 +319,67 @@ export function ChatHome({
       .catch(() => {})
     return () => { live = false }
   }, [token])
+
+  // Real-time platform-wide user discovery in chat search
+  useEffect(() => {
+    const q = chatSearchQuery.trim()
+    if (!q) {
+      setMatchingUsers([])
+      setIsSearchingUsers(false)
+      return
+    }
+
+    setIsSearchingUsers(true)
+    const timer = setTimeout(async () => {
+      try {
+        const results = await api.searchUsers(token, q, 10)
+        setMatchingUsers(results.filter(r => r.id !== user.id))
+      } catch {
+        setMatchingUsers([])
+      } finally {
+        setIsSearchingUsers(false)
+      }
+    }, 200)
+
+    return () => clearTimeout(timer)
+  }, [chatSearchQuery, token, user.id])
+
+  // Automatically open 1-to-1 inbox when navigated from profile or user card
+  useEffect(() => {
+    if (!pendingDirectChatPeer) return
+    let active = true
+
+    async function openDirectChatWithPeer(peer: AuthUser) {
+      setBusy(true)
+      try {
+        const directChat = await api.getOrCreateDirectChat(token, peer.id)
+        if (!active) return
+        setGroups(curr => {
+          const exists = curr.some(g => g.id === directChat.id)
+          return exists ? curr.map(g => g.id === directChat.id ? directChat : g) : [directChat, ...curr]
+        })
+        setInboxTab('all')
+        setCategoryFilter('all')
+        setActiveGroup(directChat)
+        setShowMembers(false)
+        setMobileSidebarOpen(false)
+        setChatSearchQuery('')
+        onPendingDirectChatHandled?.()
+        setTimeout(() => {
+          composerTextareaRef.current?.focus()
+        }, 150)
+      } catch (err) {
+        if (!active) return
+        setError(err instanceof Error ? err.message : 'Could not open direct chat')
+        onPendingDirectChatHandled?.()
+      } finally {
+        if (active) setBusy(false)
+      }
+    }
+
+    void openDirectChatWithPeer(pendingDirectChatPeer)
+    return () => { active = false }
+  }, [pendingDirectChatPeer, token])
 
   // Modals & Active actions
   const [activeCall, setActiveCall] = useState<{ callType: 'audio' | 'video'; peerUser?: any; isIncoming?: boolean; callId?: string } | null>(null)
@@ -555,16 +623,33 @@ export function ChatHome({
       try {
         const result = await api.messages(token, groupId)
         setMessages(current => {
-          const pending = current.filter(m => m.id < 0)
-          const seenIds = new Set<number>()
-          const uniqueResult: Message[] = []
+          const msgMap = new Map<number, Message>()
+          // Preserve all existing confirmed and pending messages so they never vanish
+          for (const m of current) {
+            msgMap.set(m.id, m)
+          }
+          // Merge newly fetched messages from server
           for (const m of result) {
-            if (!seenIds.has(m.id)) {
-              seenIds.add(m.id)
-              uniqueResult.push(m)
+            msgMap.set(m.id, m)
+            // If server returned a matching message for our optimistic pending message, clear the pending one
+            if (m.sender_id === user.id) {
+              for (const [id, ex] of msgMap.entries()) {
+                if (
+                  id < 0 &&
+                  ((ex.message_type === m.message_type && ex.body === m.body) ||
+                    (ex.client_msg_id && ex.client_msg_id === m.client_msg_id))
+                ) {
+                  msgMap.delete(id)
+                }
+              }
             }
           }
-          return [...uniqueResult, ...pending]
+          const merged = Array.from(msgMap.values()).sort((a, b) => {
+            if (a.id < 0 && b.id > 0) return 1
+            if (a.id > 0 && b.id < 0) return -1
+            return new Date(a.created_at).getTime() - new Date(b.created_at).getTime() || a.id - b.id
+          })
+          return merged
         })
         setChatError('')
       } catch (cause) {
@@ -573,7 +658,7 @@ export function ChatHome({
         if (!quiet) setLoadingMessages(false)
       }
     },
-    [token]
+    [token, user.id]
   )
 
   // Load messages and members polling
@@ -593,6 +678,7 @@ export function ChatHome({
       setMembers([])
       return
     }
+    setMessages([])
     const groupId = activeGroup.id
     void loadMessages(groupId)
 
@@ -1222,10 +1308,15 @@ export function ChatHome({
           sendAsAnonymous
         )
         setMessages(current => {
-          if (current.some(m => m.id === sent.id)) {
+          const hasSent = current.some(m => m.id === sent.id)
+          const hasTemp = current.some(m => m.id === tempId)
+          if (hasSent) {
             return current.filter(m => m.id !== tempId).map(m => (m.id === sent.id ? sent : m))
           }
-          return current.map(m => (m.id === tempId ? sent : m))
+          if (hasTemp) {
+            return current.map(m => (m.id === tempId ? sent : m))
+          }
+          return [...current, sent]
         })
         clearAttachedImage()
         setMessageText('')
@@ -1238,10 +1329,15 @@ export function ChatHome({
           is_anonymous: sendAsAnonymous,
         })
         setMessages(current => {
-          if (current.some(m => m.id === sent.id)) {
+          const hasSent = current.some(m => m.id === sent.id)
+          const hasTemp = current.some(m => m.id === tempId)
+          if (hasSent) {
             return current.filter(m => m.id !== tempId).map(m => (m.id === sent.id ? sent : m))
           }
-          return current.map(m => (m.id === tempId ? sent : m))
+          if (hasTemp) {
+            return current.map(m => (m.id === tempId ? sent : m))
+          }
+          return [...current, sent]
         })
         setMessageText('')
       }
@@ -1420,36 +1516,32 @@ export function ChatHome({
     return true
   })
 
-  async function handleStartDirectWithFriend(friend: AuthUser) {
-    const existing = groups.find(g =>
-      g.group_type === 'direct' && g.name.includes(friend.username)
-    )
-    if (existing) {
-      setActiveGroup(existing)
-      setShowMembers(false)
-      setMobileSidebarOpen(false)
-      setChatSearchQuery('')
-      return
-    }
-
+  async function handleStartDirectWithUser(peer: { id: number; username?: string; first_name?: string; last_name?: string; nickname?: string | null; avatar_url?: string | null }) {
     setBusy(true)
     try {
-      const newGroup = await api.createGroup(
-        token,
-        `${friend.first_name} & ${user.first_name} (@${friend.username})`,
-        'open'
-      )
-      setGroups(curr => [newGroup, ...curr])
-      setActiveGroup(newGroup)
+      const directGroup = await api.getOrCreateDirectChat(token, peer.id)
+      setGroups(curr => {
+        const exists = curr.some(g => g.id === directGroup.id)
+        return exists ? curr.map(g => g.id === directGroup.id ? directGroup : g) : [directGroup, ...curr]
+      })
+      setInboxTab('all')
+      setCategoryFilter('all')
+      setActiveGroup(directGroup)
       setShowMembers(false)
       setMobileSidebarOpen(false)
       setChatSearchQuery('')
+      setMatchingUsers([])
+      setTimeout(() => {
+        composerTextareaRef.current?.focus()
+      }, 150)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start direct chat')
     } finally {
       setBusy(false)
     }
   }
+
+  const handleStartDirectWithFriend = handleStartDirectWithUser
 
   const matchingFriends = chatSearchQuery.trim()
     ? confirmedFriends.filter(f => {
@@ -1460,6 +1552,8 @@ export function ChatHome({
         return full.includes(q) || nick.includes(q) || uname.includes(q)
       })
     : []
+
+  const otherMatchingUsers = matchingUsers.filter(u => !matchingFriends.some(f => f.id === u.id))
 
   const searchFilteredGroups = filteredGroups.filter(g => {
     if (!chatSearchQuery.trim()) return true
@@ -1654,6 +1748,13 @@ export function ChatHome({
 
         {/* Scrollable list of chats */}
         <div className="flex-1 overflow-y-auto px-1 space-y-1">
+          {/* Searching Status Indicator */}
+          {chatSearchQuery.trim() && isSearchingUsers && (
+            <div style={{ padding: '6px 8px', fontSize: '11.5px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span className="spinner" style={{ width: '12px', height: '12px' }} /> Searching users & contacts…
+            </div>
+          )}
+
           {/* Confirmed Friends Search Results */}
           {chatSearchQuery.trim() && matchingFriends.length > 0 && (
             <div style={{ marginBottom: '10px', padding: '4px' }}>
@@ -1667,7 +1768,7 @@ export function ChatHome({
                   return (
                     <div
                       key={f.id}
-                      onClick={() => handleStartDirectWithFriend(f)}
+                      onClick={() => handleStartDirectWithUser(f)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -1679,7 +1780,7 @@ export function ChatHome({
                         border: '1px solid var(--border-color, #e2e8f0)',
                       }}
                       className="hover:bg-blue-50 dark:hover:bg-slate-800 transition"
-                      title={`Start direct chat with ${fName}`}
+                      title={`Open direct inbox with ${fName}`}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                         <div style={{ position: 'relative' }}>
@@ -1705,7 +1806,52 @@ export function ChatHome({
             </div>
           )}
 
-          {chatSearchQuery.trim() && matchingFriends.length > 0 && searchFilteredGroups.length > 0 && (
+          {/* Other Registered Platform Users */}
+          {chatSearchQuery.trim() && otherMatchingUsers.length > 0 && (
+            <div style={{ marginBottom: '10px', padding: '4px' }}>
+              <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', marginBottom: '6px', paddingLeft: '4px' }}>
+                People / Contacts ({otherMatchingUsers.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                {otherMatchingUsers.map(u => {
+                  const uName = u.nickname || `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username
+                  return (
+                    <div
+                      key={u.id}
+                      onClick={() => handleStartDirectWithUser(u)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '6px 8px',
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        background: 'var(--surface-bg, #ffffff)',
+                        border: '1px solid var(--border-color, #e2e8f0)',
+                      }}
+                      className="hover:bg-blue-50 dark:hover:bg-slate-800 transition"
+                      title={`Send message to ${uName}`}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                        <UserAvatar avatarUrl={u.avatar_url} fallback={uName} size={32} />
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ display: 'block', fontSize: '12.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {uName}
+                          </strong>
+                          <span style={{ fontSize: '11px', color: '#64748b' }}>@{u.username}</span>
+                        </div>
+                      </div>
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: '#2563eb', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        Message <ChatIcon className="w-3 h-3 text-blue-600" />
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {chatSearchQuery.trim() && (matchingFriends.length > 0 || otherMatchingUsers.length > 0) && searchFilteredGroups.length > 0 && (
             <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', margin: '8px 0 4px', paddingLeft: '4px' }}>
               Conversations
             </div>
@@ -1772,7 +1918,9 @@ export function ChatHome({
           ) : (
             <div className="no-groups">
               {chatSearchQuery.trim()
-                ? (matchingFriends.length === 0 ? `No friends or chats found matching "${chatSearchQuery}".` : '')
+                ? (matchingFriends.length === 0 && otherMatchingUsers.length === 0 && searchFilteredGroups.length === 0
+                    ? (isSearchingUsers ? 'Searching…' : `No contacts or chats found matching "${chatSearchQuery}".`)
+                    : '')
                 : 'No chats found in this tab.'}
             </div>
           )}
@@ -1858,7 +2006,7 @@ export function ChatHome({
                     size={42}
                   />
                 </span>
-                {isAdmin && (
+                {activeGroup.group_type !== 'direct' && isAdmin && (
                   <>
                     <input
                       ref={groupFileInputRef}
@@ -1928,7 +2076,7 @@ export function ChatHome({
                 ) : (
                   <div className="chat-title-row">
                     <h1>{activeGroup.name}</h1>
-                    {isAdmin && (
+                    {activeGroup.group_type !== 'direct' && isAdmin && (
                       <button
                         className="edit-group-name-btn"
                         onClick={() => {
@@ -1946,30 +2094,40 @@ export function ChatHome({
                         type="button"
                         className="header-quick-switch-trigger"
                         onClick={() => setShowGroupSwitcher(true)}
-                        title="Switch to another group"
+                        title="Switch to another conversation"
                       >
                         <span className="inline-flex items-center gap-1"><SwitchIcon className="w-3 h-3" /> Switch ▾</span>
                       </button>
                     )}
                   </div>
                 )}
-                <p>
-                  <span className="online-dot" />
-                  {members.filter(
-                    m => m.status === 'active' && (onlineUserIds.has(m.user_id) || m.user_id === user.id)
-                  ).length > 0 && (
-                    <strong className="online-active-label">
-                      {
-                        members.filter(
-                          m => m.status === 'active' && (onlineUserIds.has(m.user_id) || m.user_id === user.id)
-                        ).length
-                      }{' '}
-                      active now ·{' '}
-                    </strong>
-                  )}
-                  {members.filter(member => member.status === 'active').length} members · Code{' '}
-                  {activeGroup.invite_code}
-                </p>
+                {activeGroup.group_type === 'direct' ? (
+                  <p>
+                    <span className="online-dot" />
+                    {peerMember && onlineUserIds.has(peerMember.user_id) ? (
+                      <strong className="online-active-label">Active now · </strong>
+                    ) : null}
+                    <span>Direct Message · End-to-end encrypted</span>
+                  </p>
+                ) : (
+                  <p>
+                    <span className="online-dot" />
+                    {members.filter(
+                      m => m.status === 'active' && (onlineUserIds.has(m.user_id) || m.user_id === user.id)
+                    ).length > 0 && (
+                      <strong className="online-active-label">
+                        {
+                          members.filter(
+                            m => m.status === 'active' && (onlineUserIds.has(m.user_id) || m.user_id === user.id)
+                          ).length
+                        }{' '}
+                        active now ·{' '}
+                      </strong>
+                    )}
+                    {members.filter(member => member.status === 'active').length} members · Code{' '}
+                    {activeGroup.invite_code}
+                  </p>
+                )}
               </div>
 
               {/* Action Buttons: Audio Call, Video Call, E2EE Lock, Backup, Disappearing, Members */}
@@ -2092,13 +2250,15 @@ export function ChatHome({
                 </button>
 
                 {/* Members panel toggle */}
-                <button
-                  className={`outline-button ${showMembers ? 'pressed' : ''}`}
-                  onClick={() => setShowMembers(v => !v)}
-                >
-                  <span className="inline-flex items-center gap-1.5"><UsersIcon className="w-3.5 h-3.5" /> Members</span>
-                  {pendingCount > 0 && <b className="pending-badge">{pendingCount}</b>}
-                </button>
+                {activeGroup.group_type !== 'direct' && (
+                  <button
+                    className={`outline-button ${showMembers ? 'pressed' : ''}`}
+                    onClick={() => setShowMembers(v => !v)}
+                  >
+                    <span className="inline-flex items-center gap-1.5"><UsersIcon className="w-3.5 h-3.5" /> Members</span>
+                    {pendingCount > 0 && <b className="pending-badge">{pendingCount}</b>}
+                  </button>
+                )}
               </div>
             </header>
 
@@ -2724,9 +2884,9 @@ function MessageBubble({
   const [editDraft, setEditDraft] = useState(message.body || '')
   const [isSavingEdit, setIsSavingEdit] = useState(false)
   const [editError, setEditError] = useState('')
-  const [showReactionBar, setShowReactionBar] = useState(false)
+  const [isHovered, setIsHovered] = useState(false)
 
-  const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🔥']
+  const quickEmojis = ['👍', '❤️', '😂', '😮', '😢', '🙏']
 
   const time = new Date(message.created_at).toLocaleTimeString([], {
     hour: 'numeric',
@@ -2804,8 +2964,8 @@ function MessageBubble({
       className={`message-row relative group/msg ${own ? 'message-own' : ''} ${
         isAnon ? 'message-anon' : ''
       } ${isMentionedMe ? 'message-row-mentioned' : ''}`}
-      onMouseEnter={() => setShowReactionBar(true)}
-      onMouseLeave={() => setShowReactionBar(false)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
     >
       <div
         className={`message-avatar ${own ? 'my-message-avatar' : ''} ${
@@ -2864,14 +3024,23 @@ function MessageBubble({
 
         {/* Message bubble wrap */}
         <div className="message-bubble-wrap relative">
-          {/* Reaction Bar on hover */}
-          {showReactionBar && !isEditing && (
-            <div className="comm-reaction-bar">
+          {/* Reaction Bar on hover / toggle */}
+          {isHovered && !isEditing && (
+            <div
+              className="comm-reaction-bar"
+              role="toolbar"
+              aria-label="Reactions"
+              onMouseEnter={() => setIsHovered(true)}
+            >
               {quickEmojis.map(emoji => (
                 <button
                   key={emoji}
                   type="button"
-                  onClick={() => onReact && onReact(emoji)}
+                  onClick={e => {
+                    e.stopPropagation()
+                    onReact?.(emoji)
+                    setIsHovered(false)
+                  }}
                   className="comm-react-emoji-btn"
                   title={`React ${emoji}`}
                 >
@@ -3049,9 +3218,23 @@ function MessageBubble({
             </div>
           )}
 
-          {/* Action buttons (Reply, Forward, Pin, Edit, Delete) */}
+          {/* Action buttons (Reply, Forward, Pin, Edit, Delete, React) */}
           {!isEditing && (
             <div className="msg-actions-group">
+              {onReact && (
+                <button
+                  type="button"
+                  className="msg-action-btn flex items-center justify-center"
+                  onClick={e => {
+                    e.stopPropagation()
+                    setIsHovered(v => !v)
+                  }}
+                  title="React to message"
+                  aria-label="React"
+                >
+                  <SmileIcon className="w-3.5 h-3.5" />
+                </button>
+              )}
               {onReply && (
                 <button
                   type="button"

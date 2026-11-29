@@ -41,35 +41,53 @@ export function DirectChatStarterModal({
     void loadUsers()
   }, [token, currentUser.id])
 
-  const filteredUsers = users.filter(u => {
-    const q = searchQuery.toLowerCase()
-    return (
-      u.first_name.toLowerCase().includes(q) ||
-      u.last_name.toLowerCase().includes(q) ||
-      u.username.toLowerCase().includes(q)
-    )
-  })
+  // Live platform user search on search input change
+  useEffect(() => {
+    const q = searchQuery.trim()
+    if (!q) return
+
+    let active = true
+    const timer = setTimeout(async () => {
+      try {
+        const found = await api.searchUsers(token, q, 15)
+        if (!active) return
+        setUsers(found.filter(u => u.id !== currentUser.id).map(u => ({
+          id: u.id,
+          email: '',
+          first_name: u.first_name,
+          last_name: u.last_name,
+          username: u.username,
+          nickname: u.nickname,
+          avatar_url: u.avatar_url,
+        })))
+      } catch (err) {
+        console.warn('Could not search users:', err)
+      }
+    }, 200)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [searchQuery, token, currentUser.id])
+
+  const filteredUsers = searchQuery.trim()
+    ? users
+    : users.filter(u => {
+        const q = searchQuery.toLowerCase()
+        return (
+          u.first_name.toLowerCase().includes(q) ||
+          u.last_name.toLowerCase().includes(q) ||
+          u.username.toLowerCase().includes(q)
+        )
+      })
 
   async function handleStartChat(peer: AuthUser) {
     setBusy(true)
     setError('')
     try {
-      // Find existing groups to see if a direct chat with this user already exists
-      const allGroups = await api.groups(token)
-      const existing = allGroups.find(g =>
-        g.group_type === 'direct' && g.name.includes(peer.username)
-      )
-
-      if (existing) {
-        onChatSelected(existing)
-        onClose()
-        return
-      }
-
-      // Create new direct group
-      const newGroup = await api.createGroup(token, `${peer.first_name} & ${currentUser.first_name} (@${peer.username})`, 'open')
-      // Update group type to direct
-      onChatSelected(newGroup)
+      const directChat = await api.getOrCreateDirectChat(token, peer.id)
+      onChatSelected(directChat)
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not initiate chat')

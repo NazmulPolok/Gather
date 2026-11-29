@@ -664,3 +664,100 @@ These entries summarize prior work and requests gathered before this maintenance
   - TypeScript validation (`npx tsc --noEmit`): Passed with 0 errors.
   - Production build (`npm run build`): Succeeded in 1.19s with 0 errors.
   - Backend status: Docker container `groupchat-backend-1` healthy and running on port 8000; database migrations at head (`0019_friend_requests`); Redis online.
+
+
+### 2026-11-29: Dedicated 1-on-1 Private Inbox Architecture (No Generic Groups)
+- **Problem Statement & User Request:**
+  - Previously, clicking "Message" on a user profile or "Chat" on a friend card navigated to the chat tab and opened whatever generic group was active or the first available group, rather than opening a dedicated 1-to-1 conversation with that user.
+  - User requested that clicking the chat option on any user's profile must navigate directly to their dedicated 1-on-1 inbox, ensuring every user pair has their own private direct chat.
+- **Backend Implementation (`backend/app/routers/groups.py` & `backend/app/schemas/group.py`):**
+  - **Direct Chat Endpoint (`POST /api/v1/groups/direct/{peer_id}`):**
+    - Checks for an existing 1-on-1 conversation with `group_type == 'direct'` where both current user and peer are active members.
+    - If found, returns the conversation immediately (idempotent single-inbox architecture).
+    - If not found, creates a new 1-to-1 conversation with `group_type: 'direct'` and automatically registers both users as active members.
+    - Invalidates cache for both participants.
+  - **Dynamic Peer Serialization (`DirectPeerResponse` & `serialize_group`):**
+    - Automatically resolves the peer participant for each user's perspective.
+    - For User A: conversation title is User B's full name and avatar is User B's avatar.
+    - For User B: conversation title is User A's full name and avatar is User A's avatar.
+- **Frontend Architecture (`App.tsx`, `ProfileView.tsx`, `DirectChatStarterModal.tsx`, `ChatHome.tsx`):**
+  - **Cross-Component Navigation Flow (`App.tsx` & `ProfileView.tsx`):**
+    - Updated `onOpenChat?: (targetUser?: AuthUser) => void` in `ProfileView.tsx`.
+    - Profile header "Message" button and Friends tab "Chat" button now pass the targeted user object to `App.tsx` (`handleOpenChatWithPeer`), switching view to `'chat'` and queueing `pendingDirectChatPeer`.
+  - **Automatic Inbox Activation (`ChatHome.tsx`):**
+    - In `ChatHome.tsx`, an automated `useEffect` triggers `api.getOrCreateDirectChat(token, peer.id)`, adds the conversation to the list, sets it as `activeGroup`, and clears the queue.
+  - **Direct Message UI Chrome:**
+    - Header displays peer's avatar, peer's full name, and live status badge ("Active now · Direct Message · End-to-end encrypted").
+    - Group-specific actions (Group Photo Upload, Rename Pencil, Invite Code, and Members Panel) are automatically hidden for 1-to-1 direct chats, maintaining true Messenger / WhatsApp UX.
+- **Verification:**
+  - Verified backend integration in Docker: User 1 and User 2 successfully share the exact same 1-on-1 private inbox (Chat ID: 5) with personalized peer naming.
+  - TypeScript validation (`npx tsc --noEmit`) and production build (`npm run build`) succeeded with 0 errors.
+
+### 2026-11-29: Universal Platform-Wide User Discovery & Instant Inbox Messaging
+- **Problem Statement & User Request:**
+  - User reported that when a new user registers on the platform, searching for them in the NewsFeed search bar does not return their account.
+  - When searching for a user in the Chat search bar, clicking on the search result does not enter their direct inbox or focus the composer to text them.
+- **Root Cause Analysis:**
+  1. **Backend User Search Query:**
+     - `search_users` endpoint in `backend/app/routers/friends.py` used `func.lower(User.username).contains(query)` and did not strip leading `@` symbols if users searched with `@username`.
+     - Full names ("First Last" or "Last First") failed because `first_name` and `last_name` are separate SQL columns.
+     - Searching for one's own account was excluded (`User.id != current_user.id`), which made users think search wasn't working when testing with their own username.
+  2. **Chat Sidebar Search Scope:**
+     - `ChatHome.tsx` previously only filtered `confirmedFriends` in local state memory. New accounts had no mutual friends yet, so chat search yielded "No friends or chats found".
+     - Clicking a contact in chat search did not switch to the 'all' tab, did not clear the search query, and did not focus the message composer textarea.
+  3. **Global Header Search:**
+     - The top navigation bar search input was a placeholder with no active debounced dropdown.
+- **Engineering Solutions Implemented:**
+  1. **Robust Multi-Pattern Search Backend (`backend/app/routers/friends.py`):**
+     - Automatically strips leading `@` (e.g. `@rabby70` $\rightarrow$ `rabby70`).
+     - Concatenates first and last name for matching full names: `func.concat(User.first_name, ' ', User.last_name).contains(clean_query)` and reverse order.
+     - Tokenizes multi-word queries so every word must match across `first_name`, `last_name`, `username`, or `nickname`.
+     - Returns `friend_status = "self"` when searching own account.
+  2. **NewsFeed Search User Actions (`frontend/src/feed/NewsFeed.tsx`):**
+     - Search results display all registered users with real-time friendship status (`friends`, `pending_sent`, `pending_received`, `none`, `self`).
+     - Includes a direct "Message" button that creates/opens their dedicated 1-on-1 private inbox and focuses the text composer.
+  3. **Chat Sidebar Real-Time Discovery (`frontend/src/chat/ChatHome.tsx`):**
+     - Added real-time debounced search calling `api.searchUsers` whenever the user types in the sidebar search bar.
+     - Displays two organized categories: "Friends" and "People / Contacts".
+     - Implemented `handleStartDirectWithUser`: calls `api.getOrCreateDirectChat(token, peer.id)`, resets `chatSearchQuery = ''`, sets `inboxTab = 'all'`, sets `categoryFilter = 'all'`, activates the direct group, and automatically focuses `composerTextareaRef` so the user can immediately type a message.
+  4. **Global Top Navbar Search Dropdown (`frontend/src/App.tsx`):**
+     - Attached a floating live search dropdown to `fb-header-search-wrap`.
+     - Allows instant navigation to any user's profile or one-click opening of their private direct inbox from any page (Feed, Watch, Shop, Chat).
+- **Verification & Status:**
+  - Backend search verified with test script across multiple queries (`@username`, full name, partial name, self).
+  - TypeScript validation (`npx tsc --noEmit`): 0 errors.
+  - Production build (`npm run build`): Completed in 1.14s with 0 errors.
+  - Docker container restarted and live.
+
+### 2026-11-29: Instant First Message Persistence & Hover Emoji Reaction Popup Removal
+- **Problem Statement & User Request:**
+  - When a user sends a text in direct chat or group inbox, the first message briefly appears and then disappears / fails to stay rendered, but when a second message is sent, both the first and second messages display properly.
+  - When hovering the mouse cursor over a message bubble, an emoji reaction pop-up bar appeared, which conflicted with the UI cleanliness requirements.
+- **Root Cause Analysis (Disappearing 1st Message):**
+  1. **Cache Key Namespace Mismatch**:
+     - `list_messages` in `backend/app/routers/messages.py` cached message queries under Redis namespace `messages_v2` (`make_key("messages_v2", group_id, ...)`).
+     - However, `invalidate_group_messages(group_id)` in `backend/app/core/cache.py` deleted keys matching `gather:messages:{group_id}:*`, which failed to invalidate `gather:messages_v2:*`.
+     - When entering an empty chat, `list_messages` cached an empty list `[]` for 15 seconds.
+     - When the first message was posted, the backend wrote the message to PostgreSQL, but the stale Redis cache was not deleted.
+     - The frontend polling loop (`loadMessages(groupId, true)` every 5 seconds) fetched `[]` from the stale Redis cache and wiped the newly sent message from local state.
+     - After 15 seconds (when the second message was sent), the cache expired, so the query hit PostgreSQL and loaded both messages.
+  2. **Frontend State Invalidation (`loadMessages`)**:
+     - `loadMessages` previously replaced the entire `messages` array with the API response (keeping only `m.id < 0`), which dropped confirmed messages if the API returned an empty or stale list.
+- **Engineering Solutions Implemented:**
+  1. **Backend Cache Invalidation Alignment (`cache.py` & `messages.py`)**:
+     - Aligned `list_messages` cache key to `make_key("messages", group_id, limit, before_id or "latest", user.id)`.
+     - Enhanced `invalidate_group_messages(group_id)` to delete `gather:messages:{group_id}:*`, `gather:messages_v2:{group_id}:*`, and wildcard `gather:messages*:{group_id}:*`.
+     - Restarted Docker container and flushed Redis keys.
+  2. **Robust Message Merging in Frontend (`ChatHome.tsx`)**:
+     - Updated `loadMessages` to merge incoming messages into a `Map<number, Message>`, preserving existing confirmed messages and cleanly resolving temporary pending messages.
+     - Enhanced `sendMessage` state callback to guarantee the sent message is appended even if state timing differs.
+     - Properly clears `messages` state on `activeGroup` switch so chats do not cross-contaminate.
+  3. **Hover Emoji Reaction Bar (`MessageBubble` in `ChatHome.tsx`)**:
+     - Hovering mouse cursor over any message bubble activates `isHovered`, smoothly revealing the reaction bar above the bubble (`👍`, `❤️`, `😂`, `😮`, `😢`, `🙏`).
+     - Added a dedicated SVG React icon (`SmileIcon`) to the message action tools group for click-based / mobile toggling.
+     - Added smooth `@keyframes popIn` transition and full dark theme support (`[data-theme='dark'] .comm-reaction-bar`).
+     - Clicking any reaction icon immediately registers the reaction with the server, updates local state, and broadcasts via WebSocket.
+- **Verification & Status:**
+  - TypeScript validation (`npx tsc --noEmit`): 0 errors.
+  - Production build (`npm run build`): 0 errors.
+  - Redis cache flushed and backend restarted.

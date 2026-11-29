@@ -239,7 +239,7 @@ export function NewsFeed({
 }: {
   token: string
   user: AuthUser
-  onOpenGroupChat?: () => void
+  onOpenGroupChat?: (peerUser?: AuthUser) => void
   onOpenProfile?: (username: string) => void
   onOpenShop?: () => void
   onOpenSettings?: () => void
@@ -1388,7 +1388,7 @@ export function NewsFeed({
             </div>
             <div className="pro-nav-list">
               {onOpenGroupChat && (
-                <button type="button" className="pro-nav-btn" onClick={onOpenGroupChat}>
+                <button type="button" className="pro-nav-btn" onClick={() => onOpenGroupChat()}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                   </svg>
@@ -1486,21 +1486,48 @@ export function NewsFeed({
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {u.friend_status === 'self' && (
+                            <span style={{ fontSize: '12px', color: 'var(--muted, #64748b)', fontWeight: 600 }}>
+                              (You)
+                            </span>
+                          )}
                           {u.friend_status === 'none' && (
-                            <button
-                              type="button"
-                              className="button button-primary"
-                              style={{ padding: '6px 12px', fontSize: '12.5px' }}
-                              onClick={() => handleSendFriendRequestFromSearch(u.id)}
-                            >
-                              + Add Friend
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <button
+                                type="button"
+                                className="button button-primary"
+                                style={{ padding: '6px 12px', fontSize: '12.5px' }}
+                                onClick={() => handleSendFriendRequestFromSearch(u.id)}
+                              >
+                                + Add Friend
+                              </button>
+                              {onOpenGroupChat && (
+                                <button
+                                  type="button"
+                                  className="fb-secondary-btn"
+                                  style={{ padding: '6px 10px', fontSize: '12px' }}
+                                  onClick={() => onOpenGroupChat({ id: u.id, email: '', first_name: u.first_name, last_name: u.last_name, username: u.username, nickname: u.nickname, avatar_url: u.avatar_url })}
+                                >
+                                  Message
+                                </button>
+                              )}
+                            </div>
                           )}
                           {u.friend_status === 'pending_sent' && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <span className="pro-friend-added-tag inline-flex items-center gap-1" style={{ fontSize: '11px' }}>
                                 Request Sent <CheckIcon className="w-3 h-3 text-emerald-600" />
                               </span>
+                              {onOpenGroupChat && (
+                                <button
+                                  type="button"
+                                  className="fb-secondary-btn"
+                                  style={{ padding: '4px 8px', fontSize: '11.5px' }}
+                                  onClick={() => onOpenGroupChat({ id: u.id, email: '', first_name: u.first_name, last_name: u.last_name, username: u.username, nickname: u.nickname, avatar_url: u.avatar_url })}
+                                >
+                                  Message
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
@@ -1540,7 +1567,7 @@ export function NewsFeed({
                                   type="button"
                                   className="fb-secondary-btn"
                                   style={{ padding: '4px 8px', fontSize: '11.5px' }}
-                                  onClick={onOpenGroupChat}
+                                  onClick={() => onOpenGroupChat({ id: u.id, email: '', first_name: u.first_name, last_name: u.last_name, username: u.username, nickname: u.nickname, avatar_url: u.avatar_url })}
                                 >
                                   Message
                                 </button>

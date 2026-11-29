@@ -33,6 +33,16 @@ class GroupUpdate(BaseModel):
         return value
 
 
+class DirectPeerResponse(BaseModel):
+    id: int
+    username: str
+    first_name: str
+    last_name: str
+    avatar_url: str | None = None
+
+    model_config = {"from_attributes": True}
+
+
 class GroupResponse(BaseModel):
     id: int
     name: str
@@ -45,5 +55,6 @@ class GroupResponse(BaseModel):
     is_archived: bool = False
     is_muted: bool = False
     pinned_message_id: int | None = None
+    direct_peer: DirectPeerResponse | None = None
 
     model_config = {"from_attributes": True}

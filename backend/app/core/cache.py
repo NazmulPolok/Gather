@@ -172,6 +172,8 @@ def make_key(namespace: str, *parts: Any) -> str:
 def invalidate_group_messages(group_id: int):
     """Invalidate cached message lists and metadata for a group."""
     cache.delete_pattern(make_key("messages", group_id, "*"))
+    cache.delete_pattern(make_key("messages_v2", group_id, "*"))
+    cache.delete_pattern(f"gather:messages*:{group_id}:*")
     cache.delete_pattern(make_key("group_status", group_id, "*"))
 
 

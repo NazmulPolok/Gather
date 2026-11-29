@@ -249,7 +249,7 @@ def list_messages(
 ) -> list[MessageResponse]:
     active_membership(db, group_id, user.id)
 
-    cache_key = make_key("messages_v2", group_id, limit, before_id or "latest", user.id)
+    cache_key = make_key("messages", group_id, limit, before_id or "latest", user.id)
     cached_data = cache.get_json(cache_key)
     if cached_data is not None:
         try:

@@ -53,7 +53,7 @@ export function ProfileView({
   targetUsername: string
   onUserUpdated?: (user: AuthUser) => void
   onBackToFeed?: () => void
-  onOpenChat?: () => void
+  onOpenChat?: (peerUser?: AuthUser) => void
   onOpenProfile?: (username: string) => void
 }) {
   const [profile, setProfile] = useState<UserProfile | null>(null)
@@ -742,11 +742,22 @@ export function ProfileView({
                   </button>
                 )}
 
-                {onOpenChat && (
+                {onOpenChat && profile && (
                   <button
                     type="button"
                     className="fb-message-btn"
-                    onClick={onOpenChat}
+                    onClick={() => {
+                      const peerUser: AuthUser = {
+                        id: profile.id,
+                        email: '',
+                        first_name: profile.first_name,
+                        last_name: profile.last_name,
+                        username: profile.username,
+                        nickname: profile.nickname,
+                        avatar_url: profile.avatar_url,
+                      }
+                      onOpenChat(peerUser)
+                    }}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -883,8 +894,8 @@ export function ProfileView({
                           type="button"
                           className="fb-secondary-btn"
                           style={{ padding: '6px 10px', fontSize: '12px' }}
-                          onClick={() => onOpenChat()}
-                          title="Message this friend"
+                          onClick={() => onOpenChat(f)}
+                          title={`Message ${f.first_name}`}
                         >
                           Chat
                         </button>
