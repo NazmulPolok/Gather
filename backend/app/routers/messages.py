@@ -1,10 +1,12 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 import re
 import secrets
+from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect, status
 from jose import JWTError, jwt
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.cache import cache, make_key, invalidate_group_messages
@@ -14,11 +16,20 @@ from app.core.media import safe_delete_upload_file, validate_image_file
 from app.core.security import ALGORITHM
 from app.core.ws_manager import manager
 from app.db.session import SessionLocal, get_db
+from app.models.group import Group
 from app.models.message import Message
 from app.models.membership import Membership
 from app.models.notification import Notification
 from app.models.user import User
-from app.schemas.message import MessageCreate, MessageResponse, MessageUpdate, SeenUser
+from app.schemas.message import (
+    ForwardMessageRequest,
+    MessageCreate,
+    MessageReactionRequest,
+    MessageResponse,
+    MessageUpdate,
+    ReplySummary,
+    SeenUser,
+)
 from app.services.permissions import active_membership
 
 router = APIRouter()
@@ -26,6 +37,8 @@ router = APIRouter()
 UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
 MESSAGES_DIR = UPLOAD_DIR / "messages"
 MESSAGES_DIR.mkdir(parents=True, exist_ok=True)
+ATTACHMENTS_DIR = UPLOAD_DIR / "attachments"
+ATTACHMENTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _to_utc(dt: datetime | None) -> datetime | None:
@@ -34,6 +47,10 @@ def _to_utc(dt: datetime | None) -> datetime | None:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt
+
+
+def _display_name(user: User) -> str:
+    return user.nickname or " ".join(part for part in (user.first_name, user.last_name) if part).strip() or user.username
 
 
 def _compute_message_statuses(
@@ -47,7 +64,6 @@ def _compute_message_statuses(
 
     msg_ids = [m.id for m in messages]
 
-    # Fetch all read notifications for these messages
     read_notifications = db.execute(
         select(
             Notification.message_id,
@@ -83,7 +99,6 @@ def _compute_message_statuses(
             )
         )
 
-    # Fetch other active members of this group
     other_members = db.scalars(
         select(User)
         .join(Membership, Membership.user_id == User.id)
@@ -111,7 +126,7 @@ def _compute_message_statuses(
     result = {}
     for m in messages:
         seen_users = seen_map.get(m.id, [])
-        if seen_users:
+        if seen_users or getattr(m, "delivery_status", "sent") == "seen":
             result[m.id] = ("seen", seen_users)
             continue
 
@@ -119,7 +134,7 @@ def _compute_message_statuses(
             result[m.id] = ("sent", [])
             continue
 
-        if has_online_other_member:
+        if has_online_other_member or getattr(m, "delivery_status", "sent") == "delivered":
             result[m.id] = ("delivered", [])
             continue
 
@@ -136,21 +151,105 @@ def _compute_message_statuses(
 
     return result
 
-def _display_name(user: User) -> str:
-    return user.nickname or " ".join(part for part in (user.first_name, user.last_name) if part).strip() or user.username
+
+def _format_message_response(
+    message: Message,
+    current_user_id: int,
+    db: Session,
+    group_id: int,
+    status_override: str | None = None,
+    seen_users_override: list[SeenUser] | None = None,
+    nicknames: dict[int, str] | None = None,
+) -> MessageResponse:
+    is_anon = message.is_anonymous
+    is_own = (message.sender_id == current_user_id)
+    if is_anon:
+        sender_id = message.sender_id if is_own else 0
+        sender_name = "Anonymous"
+        sender_username = "anonymous"
+        sender_avatar_url = None
+    else:
+        sender_id = message.sender_id
+        if nicknames and message.sender_id in nicknames:
+            sender_name = nicknames[message.sender_id]
+        else:
+            sender_name = _display_name(message.sender) if message.sender else "Unknown"
+        sender_username = message.sender.username if message.sender else "user"
+        sender_avatar_url = message.sender.avatar_url if message.sender else None
+
+    reply_summary = None
+    if message.reply_to_id:
+        reply_msg = message.reply_to or db.get(Message, message.reply_to_id)
+        if reply_msg:
+            r_sender = reply_msg.sender
+            r_name = "Anonymous" if reply_msg.is_anonymous else (_display_name(r_sender) if r_sender else "User")
+            r_username = "anonymous" if reply_msg.is_anonymous else (r_sender.username if r_sender else "user")
+            reply_summary = ReplySummary(
+                id=reply_msg.id,
+                sender_name=r_name,
+                sender_username=r_username,
+                body=reply_msg.body,
+                message_type=reply_msg.message_type,
+                image_url=reply_msg.image_url,
+            )
+
+    reactions = {}
+    if message.reactions_json:
+        try:
+            reactions = json.loads(message.reactions_json)
+        except Exception:
+            reactions = {}
+
+    return MessageResponse(
+        id=message.id,
+        group_id=message.group_id,
+        sender_id=sender_id,
+        sender_name=sender_name,
+        sender_username=sender_username,
+        sender_avatar_url=sender_avatar_url,
+        client_msg_id=message.client_msg_id,
+        reply_to_id=message.reply_to_id,
+        reply_to=reply_summary,
+        message_type=message.message_type,
+        body=message.body,
+        image_url=message.image_url,
+        file_url=message.file_url,
+        file_name=message.file_name,
+        file_size=message.file_size,
+        file_type=message.file_type,
+        voice_duration=message.voice_duration,
+        location_lat=message.location_lat,
+        location_lng=message.location_lng,
+        location_name=message.location_name,
+        is_anonymous=is_anon,
+        is_edited=getattr(message, "is_edited", False),
+        edited_at=getattr(message, "edited_at", None),
+        is_pinned=getattr(message, "is_pinned", False),
+        is_forwarded=getattr(message, "is_forwarded", False),
+        is_e2ee=getattr(message, "is_e2ee", True),
+        e2ee_ciphertext=message.e2ee_ciphertext,
+        e2ee_iv=message.e2ee_iv,
+        e2ee_key_id=message.e2ee_key_id,
+        disappearing_at=message.disappearing_at,
+        delivery_status=getattr(message, "delivery_status", "sent"),
+        reactions=reactions,
+        created_at=message.created_at,
+        status=status_override or getattr(message, "delivery_status", "sent"),
+        seen_by=seen_users_override or [],
+    )
 
 
 @router.get("/{group_id}/messages", response_model=list[MessageResponse])
 def list_messages(
     group_id: int,
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=60, ge=1, le=100),
     before_id: int | None = Query(default=None, gt=0),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[MessageResponse]:
     active_membership(db, group_id, user.id)
 
-    cache_key = make_key("messages", group_id, limit, before_id or "latest", user.id)
+    cache_key = make_key("messages_v2", group_id, limit, before_id or "latest", user.id)
     cached_data = cache.get_json(cache_key)
     if cached_data is not None:
         try:
@@ -158,7 +257,11 @@ def list_messages(
         except Exception:
             pass
 
-    query = select(Message).where(Message.group_id == group_id)
+    now = datetime.now(timezone.utc)
+    query = select(Message).where(
+        Message.group_id == group_id,
+        or_(Message.disappearing_at.is_(None), Message.disappearing_at > now),
+    )
     if before_id is not None:
         query = query.where(Message.id < before_id)
     query = query.order_by(Message.id.desc()).limit(limit)
@@ -175,44 +278,55 @@ def list_messages(
     ).all()
     nicknames = {m.user_id: m.nickname for m in memberships if m.nickname}
 
-    response_items: list[MessageResponse] = []
-    for message in messages:
-        is_anon = message.is_anonymous
-        is_own = (message.sender_id == user.id)
-        if is_anon:
-            sender_id = message.sender_id if is_own else 0
-            sender_name = "Anonymous"
-            sender_username = "anonymous"
-            sender_avatar_url = None
-        else:
-            sender_id = message.sender_id
-            sender_name = nicknames.get(message.sender_id) or _display_name(message.sender)
-            sender_username = message.sender.username
-            sender_avatar_url = message.sender.avatar_url
-
-        msg_status, seen_users = status_map.get(message.id, ("sent", []))
-
-        response_items.append(
-            MessageResponse(
-                id=message.id,
-                group_id=message.group_id,
-                sender_id=sender_id,
-                sender_name=sender_name,
-                sender_username=sender_username,
-                sender_avatar_url=sender_avatar_url,
-                message_type=message.message_type,
-                body=message.body,
-                image_url=message.image_url,
-                is_anonymous=is_anon,
-                is_edited=getattr(message, "is_edited", False),
-                edited_at=getattr(message, "edited_at", None),
-                created_at=message.created_at,
-                status=msg_status,
-                seen_by=seen_users,
-            )
+    response_items = [
+        _format_message_response(
+            m,
+            user.id,
+            db,
+            group_id,
+            status_override=status_map.get(m.id, ("sent", []))[0],
+            seen_users_override=status_map.get(m.id, ("sent", []))[1],
+            nicknames=nicknames,
         )
-    cache.set_json(cache_key, [item.model_dump(mode="json") for item in response_items], ex=20)
+        for m in messages
+    ]
+
+    cache.set_json(cache_key, [item.model_dump(mode="json") for item in response_items], ex=15)
     return response_items
+
+
+@router.post("/{group_id}/upload-attachment")
+async def upload_attachment(
+    group_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    active_membership(db, group_id, user.id)
+    contents = await file.read()
+    orig_name = file.filename or "attachment"
+    ext = Path(orig_name).suffix or ".bin"
+    safe_token = secrets.token_hex(16)
+    filename = f"{safe_token}{ext}"
+    dest = ATTACHMENTS_DIR / filename
+    dest.write_bytes(contents)
+
+    content_type = file.content_type or ""
+    if content_type.startswith("audio") or ext in (".mp3", ".wav", ".ogg", ".webm", ".m4a"):
+        file_type = "voice"
+    elif content_type.startswith("video") or ext in (".mp4", ".mov", ".webm"):
+        file_type = "video"
+    elif content_type.startswith("image"):
+        file_type = "image"
+    else:
+        file_type = "document"
+
+    return {
+        "file_url": f"/uploads/attachments/{filename}",
+        "file_name": orig_name,
+        "file_size": len(contents),
+        "file_type": file_type,
+    }
 
 
 @router.post("/{group_id}/upload-image")
@@ -241,19 +355,58 @@ async def create_message(
 ) -> MessageResponse:
     membership = active_membership(db, group_id, user.id)
 
+    # Engineering Rule #5: Duplicate message prevention (Idempotency Key client_msg_id)
+    if payload.client_msg_id:
+        existing = db.scalar(
+            select(Message).where(
+                Message.group_id == group_id,
+                Message.client_msg_id == payload.client_msg_id,
+            )
+        )
+        if existing:
+            status_map = _compute_message_statuses(db, group_id, [existing], user.id)
+            msg_status, seen_users = status_map.get(existing.id, ("sent", []))
+            return _format_message_response(
+                existing, user.id, db, group_id, status_override=msg_status, seen_users_override=seen_users
+            )
+
     now_dt = datetime.now(timezone.utc)
     user.last_seen_at = now_dt
+
+    # Check disappearing messages timer
+    group_obj = db.get(Group, group_id)
+    disappearing_at = None
+    if group_obj and getattr(group_obj, "disappearing_timer", 0) > 0:
+        disappearing_at = now_dt + timedelta(seconds=group_obj.disappearing_timer)
 
     message = Message(
         group_id=group_id,
         sender_id=user.id,
-        message_type=payload.message_type,
+        client_msg_id=payload.client_msg_id,
+        reply_to_id=payload.reply_to_id,
+        message_type=payload.message_type or "text",
         body=payload.body,
         image_url=payload.image_url,
+        file_url=payload.file_url,
+        file_name=payload.file_name,
+        file_size=payload.file_size,
+        file_type=payload.file_type,
+        voice_duration=payload.voice_duration,
+        location_lat=payload.location_lat,
+        location_lng=payload.location_lng,
+        location_name=payload.location_name,
         is_anonymous=payload.is_anonymous,
+        is_forwarded=payload.is_forwarded,
+        is_e2ee=payload.is_e2ee,
+        e2ee_ciphertext=payload.e2ee_ciphertext,
+        e2ee_iv=payload.e2ee_iv,
+        e2ee_key_id=payload.e2ee_key_id,
+        disappearing_at=disappearing_at,
+        delivery_status="sent",
     )
     db.add(message)
     db.flush()
+
     recipient_ids = db.scalars(
         select(Membership.user_id).where(
             Membership.group_id == group_id,
@@ -262,7 +415,7 @@ async def create_message(
         )
     ).all()
 
-    # Extract mentioned usernames from message body
+    # Mentions extraction
     mentioned_user_ids = set()
     if payload.body:
         raw_mentions = {m.lower() for m in re.findall(r"@([a-zA-Z0-9_.-]+)", payload.body)}
@@ -294,61 +447,274 @@ async def create_message(
     )
     db.commit()
     db.refresh(message)
-    is_anon = message.is_anonymous
-    sender_name = "Anonymous" if is_anon else (membership.nickname or _display_name(user))
-    sender_avatar = None if is_anon else user.avatar_url
 
     status_map = _compute_message_statuses(db, group_id, [message], user.id)
     msg_status, seen_users = status_map.get(message.id, ("sent", []))
 
-    response = MessageResponse(
-        id=message.id,
-        group_id=group_id,
-        sender_id=user.id,
-        sender_name=sender_name,
-        sender_username="anonymous" if is_anon else user.username,
-        sender_avatar_url=sender_avatar,
-        message_type=message.message_type,
-        body=message.body,
-        image_url=message.image_url,
-        is_anonymous=is_anon,
-        is_edited=False,
-        edited_at=None,
-        created_at=message.created_at,
-        status=msg_status,
-        seen_by=seen_users,
+    response = _format_message_response(
+        message, user.id, db, group_id, status_override=msg_status, seen_users_override=seen_users
     )
 
-    # Broadcast new message and clear typing status
-    msg_dict = {
-        "id": response.id,
-        "group_id": group_id,
-        "sender_id": response.sender_id,
-        "sender_name": response.sender_name,
-        "sender_username": response.sender_username,
-        "sender_avatar_url": response.sender_avatar_url,
-        "message_type": response.message_type,
-        "body": response.body,
-        "image_url": response.image_url,
-        "is_anonymous": response.is_anonymous,
-        "is_edited": False,
-        "edited_at": None,
-        "created_at": response.created_at.isoformat() if response.created_at else "",
-        "status": msg_status,
-        "seen_by": [s.model_dump() if hasattr(s, "model_dump") else s for s in seen_users],
-    }
+    msg_dict = response.model_dump(mode="json")
     await manager.broadcast_to_group(group_id, {
         "type": "new_message",
         "message": msg_dict,
     })
     await manager.broadcast_to_group(group_id, {
         "type": "typing",
-        "user_id": user.id if not is_anon else 0,
+        "user_id": user.id if not message.is_anonymous else 0,
         "is_typing": False,
     })
 
     invalidate_group_messages(group_id)
     return response
+
+
+@router.post("/{group_id}/messages/{message_id}/react")
+async def react_to_message(
+    group_id: int,
+    message_id: int,
+    payload: MessageReactionRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    active_membership(db, group_id, user.id)
+    message = db.scalar(select(Message).where(Message.id == message_id, Message.group_id == group_id))
+    if not message:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    reactions = {}
+    if message.reactions_json:
+        try:
+            reactions = json.loads(message.reactions_json)
+        except Exception:
+            reactions = {}
+
+    user_key = str(user.id)
+    if reactions.get(user_key) == payload.emoji:
+        del reactions[user_key]
+    else:
+        reactions[user_key] = payload.emoji
+
+    message.reactions_json = json.dumps(reactions)
+    db.commit()
+
+    await manager.broadcast_to_group(group_id, {
+        "type": "message_reaction",
+        "message_id": message_id,
+        "group_id": group_id,
+        "user_id": user.id,
+        "reactions": reactions,
+    })
+    invalidate_group_messages(group_id)
+    return {"status": "ok", "reactions": reactions}
+
+
+@router.post("/{group_id}/messages/{message_id}/pin")
+async def pin_message(
+    group_id: int,
+    message_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    membership = active_membership(db, group_id, user.id)
+    message = db.scalar(select(Message).where(Message.id == message_id, Message.group_id == group_id))
+    if not message:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(status_code=404, detail="Group not found")
+
+    message.is_pinned = True
+    group.pinned_message_id = message.id
+    db.commit()
+
+    await manager.broadcast_to_group(group_id, {
+        "type": "message_pinned",
+        "group_id": group_id,
+        "message_id": message.id,
+        "pinned_body": message.body or "Media attachment",
+    })
+    invalidate_group_messages(group_id)
+    return {"status": "pinned", "message_id": message_id}
+
+
+@router.delete("/{group_id}/messages/{message_id}/pin")
+async def unpin_message(
+    group_id: int,
+    message_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    active_membership(db, group_id, user.id)
+    message = db.scalar(select(Message).where(Message.id == message_id, Message.group_id == group_id))
+    if message:
+        message.is_pinned = False
+    group = db.get(Group, group_id)
+    if group and group.pinned_message_id == message_id:
+        group.pinned_message_id = None
+    db.commit()
+
+    await manager.broadcast_to_group(group_id, {
+        "type": "message_unpinned",
+        "group_id": group_id,
+        "message_id": message_id,
+    })
+    invalidate_group_messages(group_id)
+    return {"status": "unpinned"}
+
+
+@router.post("/{group_id}/messages/{message_id}/forward")
+async def forward_message(
+    group_id: int,
+    message_id: int,
+    payload: ForwardMessageRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    active_membership(db, group_id, user.id)
+    orig_msg = db.scalar(select(Message).where(Message.id == message_id, Message.group_id == group_id))
+    if not orig_msg:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    forwarded_ids = []
+    for tgt_id in payload.target_group_ids:
+        try:
+            active_membership(db, tgt_id, user.id)
+            fwd = Message(
+                group_id=tgt_id,
+                sender_id=user.id,
+                message_type=orig_msg.message_type,
+                body=orig_msg.body,
+                image_url=orig_msg.image_url,
+                file_url=orig_msg.file_url,
+                file_name=orig_msg.file_name,
+                file_size=orig_msg.file_size,
+                file_type=orig_msg.file_type,
+                voice_duration=orig_msg.voice_duration,
+                is_forwarded=True,
+                is_e2ee=orig_msg.is_e2ee,
+                e2ee_ciphertext=orig_msg.e2ee_ciphertext,
+                e2ee_iv=orig_msg.e2ee_iv,
+                e2ee_key_id=orig_msg.e2ee_key_id,
+                delivery_status="sent",
+            )
+            db.add(fwd)
+            db.flush()
+            forwarded_ids.append(fwd.id)
+
+            resp = _format_message_response(fwd, user.id, db, tgt_id)
+            await manager.broadcast_to_group(tgt_id, {
+                "type": "new_message",
+                "message": resp.model_dump(mode="json"),
+            })
+            invalidate_group_messages(tgt_id)
+        except Exception:
+            continue
+
+    db.commit()
+    return {"status": "forwarded", "forwarded_count": len(forwarded_ids)}
+
+
+@router.post("/{group_id}/messages/{message_id}/ack")
+async def acknowledge_delivery(
+    group_id: int,
+    message_id: int,
+    delivery_status: str = Query(default="delivered", pattern="^(delivered|seen)$"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    active_membership(db, group_id, user.id)
+    message = db.scalar(select(Message).where(Message.id == message_id, Message.group_id == group_id))
+    if message:
+        if delivery_status == "seen" or (delivery_status == "delivered" and message.delivery_status != "seen"):
+            message.delivery_status = delivery_status
+            db.commit()
+
+        await manager.broadcast_to_group(group_id, {
+            "type": "message_ack",
+            "message_id": message_id,
+            "group_id": group_id,
+            "delivery_status": delivery_status,
+            "user_id": user.id,
+        })
+    return {"status": "ok"}
+
+
+@router.patch("/{group_id}/disappearing")
+def update_disappearing_timer(
+    group_id: int,
+    timer_seconds: int = Query(ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    membership = active_membership(db, group_id, user.id)
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(status_code=404, detail="Group not found")
+
+    group.disappearing_timer = timer_seconds
+    db.commit()
+    return {"status": "ok", "disappearing_timer": timer_seconds}
+
+
+@router.post("/{group_id}/archive")
+def toggle_archive_chat(
+    group_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(status_code=404, detail="Group not found")
+
+    archived_users = []
+    if group.is_archived_by:
+        try:
+            archived_users = json.loads(group.is_archived_by)
+        except Exception:
+            archived_users = []
+
+    if user.id in archived_users:
+        archived_users.remove(user.id)
+        is_archived = False
+    else:
+        archived_users.append(user.id)
+        is_archived = True
+
+    group.is_archived_by = json.dumps(archived_users)
+    db.commit()
+    return {"status": "ok", "is_archived": is_archived}
+
+
+@router.post("/{group_id}/mute")
+def toggle_mute_chat(
+    group_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    group = db.get(Group, group_id)
+    if not group:
+        raise HTTPException(status_code=404, detail="Group not found")
+
+    muted_users = []
+    if group.is_muted_by:
+        try:
+            muted_users = json.loads(group.is_muted_by)
+        except Exception:
+            muted_users = []
+
+    if user.id in muted_users:
+        muted_users.remove(user.id)
+        is_muted = False
+    else:
+        muted_users.append(user.id)
+        is_muted = True
+
+    group.is_muted_by = json.dumps(muted_users)
+    db.commit()
+    return {"status": "ok", "is_muted": is_muted}
 
 
 @router.delete("/{group_id}/messages/{message_id}")
@@ -373,13 +739,13 @@ async def delete_message(
             detail="You can only delete messages that you sent",
         )
 
-    # Clean up uploaded image file if present safely
     safe_delete_upload_file(MESSAGES_DIR, message.image_url, "/uploads/messages/")
+    if message.file_url:
+        safe_delete_upload_file(ATTACHMENTS_DIR, message.file_url, "/uploads/attachments/")
 
     db.delete(message)
     db.commit()
 
-    # Broadcast to all connected members in the group so it disappears instantly
     await manager.broadcast_to_group(
         group_id,
         {
@@ -393,7 +759,7 @@ async def delete_message(
     return {"status": "deleted", "message_id": message_id}
 
 
-EDIT_WINDOW_MINUTES = 15  # Messenger-style 15-minute edit window
+EDIT_WINDOW_MINUTES = 15
 
 
 @router.patch("/{group_id}/messages/{message_id}", response_model=MessageResponse)
@@ -437,29 +803,11 @@ async def edit_message(
     db.commit()
     db.refresh(message)
 
-    is_anon = message.is_anonymous
-    sender_name = "Anonymous" if is_anon else (membership.nickname or _display_name(user))
-    sender_avatar = None if is_anon else user.avatar_url
-
     status_map = _compute_message_statuses(db, group_id, [message], user.id)
     msg_status, seen_users = status_map.get(message.id, ("sent", []))
 
-    response = MessageResponse(
-        id=message.id,
-        group_id=group_id,
-        sender_id=user.id,
-        sender_name=sender_name,
-        sender_username="anonymous" if is_anon else user.username,
-        sender_avatar_url=sender_avatar,
-        message_type=message.message_type,
-        body=message.body,
-        image_url=message.image_url,
-        is_anonymous=is_anon,
-        is_edited=message.is_edited,
-        edited_at=message.edited_at,
-        created_at=message.created_at,
-        status=msg_status,
-        seen_by=seen_users,
+    response = _format_message_response(
+        message, user.id, db, group_id, status_override=msg_status, seen_users_override=seen_users
     )
 
     await manager.broadcast_to_group(
@@ -481,10 +829,10 @@ async def edit_message(
 def _get_user_from_token(token: str, db: Session) -> User | None:
     try:
         payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[ALGORITHM])
-        user_id = int(payload["sub"])
-    except (JWTError, KeyError, ValueError):
+        user_id = int(payload.get("sub"))
+        return db.get(User, user_id)
+    except (JWTError, ValueError):
         return None
-    return db.get(User, user_id)
 
 
 @router.websocket("/{group_id}/ws")
@@ -530,7 +878,7 @@ async def group_websocket(
         "online_user_ids": manager.get_online_user_ids_in_group(group_id),
     })
 
-    # Broadcast to other members that this user is now online
+    # Broadcast presence
     await manager.broadcast_to_group(
         group_id,
         {
@@ -541,7 +889,7 @@ async def group_websocket(
         exclude=websocket,
     )
 
-    # Broadcast to other members that their messages are delivered to this user
+    # Broadcast message delivery
     await manager.broadcast_to_group(
         group_id,
         {
@@ -555,30 +903,23 @@ async def group_websocket(
         while True:
             data = await websocket.receive_json()
             event_type = data.get("type")
+
             if event_type == "typing":
                 is_typing = bool(data.get("is_typing", False))
                 is_anon = bool(data.get("is_anonymous", False))
-                if is_anon:
-                    typing_name = "Anonymous"
-                    typing_user_id = 0
-                    typing_avatar = None
-                else:
-                    typing_name = user_info["name"]
-                    typing_user_id = user_info["user_id"]
-                    typing_avatar = user_info["avatar_url"]
-
                 await manager.broadcast_to_group(
                     group_id,
                     {
                         "type": "typing",
-                        "user_id": typing_user_id,
-                        "name": typing_name,
-                        "avatar_url": typing_avatar,
+                        "user_id": 0 if is_anon else user_info["user_id"],
+                        "name": "Anonymous" if is_anon else user_info["name"],
+                        "avatar_url": None if is_anon else user_info["avatar_url"],
                         "is_typing": is_typing,
                         "is_anonymous": is_anon,
                     },
                     exclude=websocket,
                 )
+
             elif event_type == "mark_read":
                 read_now = datetime.now(timezone.utc)
                 with SessionLocal() as db_read:
@@ -605,6 +946,43 @@ async def group_websocket(
                     },
                     exclude=websocket,
                 )
+
+            elif event_type == "ack":
+                # Message delivery/seen ACK pipeline
+                msg_id = data.get("message_id")
+                ack_status = data.get("status", "delivered")
+                if msg_id:
+                    with SessionLocal() as db_ack:
+                        msg = db_ack.scalar(select(Message).where(Message.id == msg_id, Message.group_id == group_id))
+                        if msg:
+                            if ack_status == "seen" or (ack_status == "delivered" and msg.delivery_status != "seen"):
+                                msg.delivery_status = ack_status
+                                db_ack.commit()
+                    await manager.broadcast_to_group(
+                        group_id,
+                        {
+                            "type": "message_ack",
+                            "message_id": msg_id,
+                            "group_id": group_id,
+                            "delivery_status": ack_status,
+                            "user_id": user_info["user_id"],
+                        },
+                    )
+
+            elif event_type == "call_signal":
+                # WebRTC P2P audio/video signal relay
+                await manager.broadcast_to_group(
+                    group_id,
+                    {
+                        "type": "call_signal",
+                        "call_id": data.get("call_id"),
+                        "sender_id": user_info["user_id"],
+                        "signal_type": data.get("signal_type"),
+                        "payload": data.get("payload", {}),
+                    },
+                    exclude=websocket,
+                )
+
     except WebSocketDisconnect:
         _, is_completely_offline = manager.disconnect(websocket, group_id)
         disconnect_now = datetime.now(timezone.utc)

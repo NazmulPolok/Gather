@@ -97,6 +97,11 @@ export type Group = {
   owner_id: number
   join_policy: 'open' | 'approval'
   avatar_url?: string | null
+  group_type?: 'group' | 'direct' | 'channel' | 'community'
+  disappearing_timer?: number
+  is_archived_by?: number[]
+  is_muted_by?: number[]
+  pinned_message_id?: number | null
 }
 
 export type Member = {
@@ -128,7 +133,7 @@ export type Message = {
   sender_name: string
   sender_username: string
   sender_avatar_url?: string | null
-  message_type: 'text' | 'image'
+  message_type: 'text' | 'image' | 'voice' | 'file' | 'location'
   body?: string | null
   image_url?: string | null
   is_anonymous?: boolean
@@ -137,6 +142,32 @@ export type Message = {
   created_at: string
   status?: 'sending' | 'sent' | 'delivered' | 'seen'
   seen_by?: SeenUser[]
+  client_msg_id?: string | null
+  reply_to_id?: number | null
+  reply_to?: {
+    id: number
+    sender_id: number
+    sender_name: string
+    body?: string | null
+    message_type: string
+  } | null
+  is_pinned?: boolean
+  is_forwarded?: boolean
+  disappearing_at?: string | null
+  is_e2ee?: boolean
+  e2ee_ciphertext?: string | null
+  e2ee_iv?: string | null
+  e2ee_key_id?: string | null
+  file_url?: string | null
+  file_name?: string | null
+  file_size?: number | null
+  file_type?: string | null
+  voice_duration?: number | null
+  location_lat?: number | null
+  location_lng?: number | null
+  location_name?: string | null
+  delivery_status?: 'sent' | 'delivered' | 'read'
+  reactions?: Record<string, number[]>
 }
 
 export type NotificationItem = {
@@ -435,6 +466,99 @@ export const api = {
       body: JSON.stringify({ body }),
     }, token),
   sendText: (token: string, groupId: number, body: string, is_anonymous = false) => request<Message>(`/api/groups/${groupId}/messages`, { method: 'POST', body: JSON.stringify({ message_type: 'text', body, is_anonymous }) }, token),
+  sendMessage: (
+    token: string,
+    groupId: number,
+    data: {
+      client_msg_id?: string
+      message_type?: 'text' | 'image' | 'voice' | 'file' | 'location'
+      body?: string | null
+      image_url?: string | null
+      is_anonymous?: boolean
+      reply_to_id?: number | null
+      is_e2ee?: boolean
+      e2ee_ciphertext?: string | null
+      e2ee_iv?: string | null
+      e2ee_key_id?: string | null
+      file_url?: string | null
+      file_name?: string | null
+      file_size?: number | null
+      file_type?: string | null
+      voice_duration?: number | null
+      location_lat?: number | null
+      location_lng?: number | null
+      location_name?: string | null
+    }
+  ) => request<Message>(`/api/groups/${groupId}/messages`, { method: 'POST', body: JSON.stringify(data) }, token),
+  reactMessage: (token: string, groupId: number, messageId: number, emoji: string) =>
+    request<{ status: string; reactions: Record<string, number[]> }>(`/api/groups/${groupId}/messages/${messageId}/react`, {
+      method: 'POST',
+      body: JSON.stringify({ emoji }),
+    }, token),
+  pinMessage: (token: string, groupId: number, messageId: number, is_pinned: boolean) =>
+    request<{ status: string; message_id: number; is_pinned: boolean }>(`/api/groups/${groupId}/messages/${messageId}/pin`, {
+      method: 'POST',
+      body: JSON.stringify({ is_pinned }),
+    }, token),
+  forwardMessage: (token: string, groupId: number, messageId: number, target_group_id: number) =>
+    request<Message>(`/api/groups/${groupId}/messages/${messageId}/forward`, {
+      method: 'POST',
+      body: JSON.stringify({ target_group_id }),
+    }, token),
+  ackDelivery: (token: string, groupId: number, messageId: number, delivery_status: 'delivered' | 'read') =>
+    request<{ status: string; message_id: number; delivery_status: string }>(`/api/groups/${groupId}/messages/${messageId}/ack`, {
+      method: 'POST',
+      body: JSON.stringify({ delivery_status }),
+    }, token),
+  uploadAttachment: (token: string, groupId: number, file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return request<{ file_url: string; file_name: string; file_size: number; file_type: string }>(
+      `/api/groups/${groupId}/upload-attachment`,
+      { method: 'POST', body: formData },
+      token
+    )
+  },
+  setDisappearingTimer: (token: string, groupId: number, timer_seconds: number) =>
+    request<{ status: string; disappearing_timer: number }>(`/api/groups/${groupId}/disappearing`, {
+      method: 'POST',
+      body: JSON.stringify({ timer_seconds }),
+    }, token),
+  toggleArchiveChat: (token: string, groupId: number, archive: boolean) =>
+    request<{ status: string; is_archived: boolean }>(`/api/groups/${groupId}/archive`, {
+      method: 'POST',
+      body: JSON.stringify({ archive }),
+    }, token),
+  toggleMuteChat: (token: string, groupId: number, mute: boolean) =>
+    request<{ status: string; is_muted: boolean }>(`/api/groups/${groupId}/mute`, {
+      method: 'POST',
+      body: JSON.stringify({ mute }),
+    }, token),
+  registerE2EEKeys: (token: string, data: { device_id: string; identity_key: string; signed_pre_key?: string; one_time_pre_key?: string }) =>
+    request<{ status: string; registered_at: string }>('/api/e2ee/keys', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }, token),
+  getUserE2EEKey: (token: string, userId: number) =>
+    request<{ user_id: number; device_id: string; identity_key: string; signed_pre_key?: string }>(`/api/e2ee/keys/${userId}`, {}, token),
+  getSafetyNumber: (token: string, peerUserId: number) =>
+    request<{ user_id: number; peer_user_id: number; safety_number: string }>(`/api/e2ee/safety-number/${peerUserId}`, {}, token),
+  createCall: (token: string, data: { call_type: 'audio' | 'video'; peer_user_id?: number; group_id?: number }) =>
+    request<{ call_id: string; session_id: string; call_type: string; status: string }>('/api/e2ee/calls', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }, token),
+  sendCallSignal: (token: string, callId: string, signalData: any) =>
+    request<{ status: string }>(`/api/e2ee/calls/${callId}/signal`, {
+      method: 'POST',
+      body: JSON.stringify({ signal_data: signalData }),
+    }, token),
+  getCallSession: (token: string, callId: string) =>
+    request<any>(`/api/e2ee/calls/${callId}`, {}, token),
+  endCall: (token: string, callId: string) =>
+    request<{ status: string }>(`/api/e2ee/calls/${callId}/end`, {
+      method: 'POST',
+    }, token),
   uploadGroupImage: (token: string, groupId: number, file: File) => {
     const formData = new FormData()
     formData.append('file', file)

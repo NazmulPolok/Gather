@@ -8,6 +8,16 @@ import {
   type ApiMerchantOrder,
   type ApiMerchantAnalytics,
 } from '../api/client'
+import { InvoiceModal } from './InvoiceModal'
+import { CourierTrackingModal } from './CourierTrackingModal'
+import { StoreBuilderModal, type StoreThemeConfig } from './StoreBuilderModal'
+import { MarketingModal, type CouponItem } from './MarketingModal'
+import { StaffManagementModal, type StaffMember } from './StaffManagementModal'
+import { AppStoreModal, type MerchantApp } from './AppStoreModal'
+import { DeveloperModal } from './DeveloperModal'
+import { FinanceModal } from './FinanceModal'
+import { B2CLoyaltyModal } from './B2CLoyaltyModal'
+import { SubscriptionModal } from './SubscriptionModal'
 
 // --- Professional SVG Icons (Clean Vector Outlines) ---
 function IconSearch({ size = 16, className = '' }: { size?: number; className?: string }) {
@@ -475,7 +485,22 @@ export function ShopView({
   const [editProdInStock, setEditProdInStock] = useState(true)
 
   // Merchant Dashboard, Analytics & Orders states
-  const [merchantSubTab, setMerchantSubTab] = useState<'dashboard' | 'orders' | 'inventory' | 'settings'>('dashboard')
+  const [merchantSubTab, setMerchantSubTab] = useState<
+    | 'dashboard'
+    | 'orders'
+    | 'inventory'
+    | 'builder'
+    | 'customers'
+    | 'marketing'
+    | 'delivery'
+    | 'finance'
+    | 'staff'
+    | 'apps'
+    | 'developer'
+    | 'loyalty'
+    | 'subscription'
+    | 'settings'
+  >('dashboard')
   const [merchantOrders, setMerchantOrders] = useState<MerchantOrder[]>([])
   const [merchantAnalytics, setMerchantAnalytics] = useState<MerchantAnalytics | null>(null)
   const [isLoadingMerchantOrders, setIsLoadingMerchantOrders] = useState(false)
@@ -483,6 +508,160 @@ export function ShopView({
   const [merchantOrderSearch, setMerchantOrderSearch] = useState('')
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null)
   const [kpiModal, setKpiModal] = useState<'revenue' | 'orders' | 'processing' | 'on_the_way' | 'delivered' | 'catalog' | null>(null)
+
+  // Shopify SaaS Active Modals
+  const [activeInvoiceOrder, setActiveInvoiceOrder] = useState<any | null>(null)
+  const [activeTrackingOrder, setActiveTrackingOrder] = useState<{
+    orderCode: string
+    courierName?: string
+    trackingId?: string
+    status?: string
+    destinationCity?: string
+  } | null>(null)
+  const [showStoreBuilderModal, setShowStoreBuilderModal] = useState(false)
+  const [showMarketingModal, setShowMarketingModal] = useState(false)
+  const [showStaffModal, setShowStaffModal] = useState(false)
+  const [showAppStoreModal, setShowAppStoreModal] = useState(false)
+  const [showDeveloperModal, setShowDeveloperModal] = useState(false)
+  const [showFinanceModal, setShowFinanceModal] = useState(false)
+  const [showLoyaltyModal, setShowLoyaltyModal] = useState(false)
+  const [showSubscriptionModal, setShowSubscriptionModal] = useState(false)
+
+  // Store Builder & Theme State
+  const [storeThemeConfig, setStoreThemeConfig] = useState<StoreThemeConfig>(() => {
+    const saved = localStorage.getItem('gather_merchant_theme_config')
+    if (saved) {
+      try { return JSON.parse(saved) } catch (_) {}
+    }
+    return {
+      themeId: 'dawn',
+      subdomain: 'gather-store',
+      announcementBar: {
+        enabled: true,
+        text: '⚡ Free express delivery on orders over $50 | Use code FREESHIP',
+      },
+      heroBanner: {
+        heading: 'Handcrafted Goods & Modern Essentials',
+        subheading: 'Premium lifestyle gear backed by verified gather community merchants.',
+        ctaText: 'Explore Collection',
+        bgUrl: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200',
+      },
+      sections: {
+        featuredCollection: true,
+        brandStory: true,
+        testimonials: true,
+        newsletter: true,
+      },
+    }
+  })
+
+  // Marketing Coupons State
+  const [coupons, setCoupons] = useState<CouponItem[]>(() => {
+    const saved = localStorage.getItem('gather_merchant_coupons')
+    if (saved) {
+      try { return JSON.parse(saved) } catch (_) {}
+    }
+    return [
+      { id: 'c1', code: 'SAVE20', discountType: 'percentage', value: 20, minSpend: 40, isActive: true },
+      { id: 'c2', code: 'FREESHIP', discountType: 'fixed', value: 9.99, minSpend: 30, isActive: true },
+      { id: 'c3', code: 'WELCOME10', discountType: 'fixed', value: 10, minSpend: 25, isActive: true },
+    ]
+  })
+
+  // Staff & Collaborators State
+  const [staffList, setStaffList] = useState<StaffMember[]>(() => {
+    const saved = localStorage.getItem('gather_merchant_staff')
+    if (saved) {
+      try { return JSON.parse(saved) } catch (_) {}
+    }
+    return [
+      {
+        id: 'st-1',
+        name: user.nickname || user.username || 'Store Owner',
+        email: user.email || 'merchant@gather.io',
+        role: 'owner',
+        joinedDate: 'Joined Nov 2026',
+        avatar: user.avatar_url,
+      },
+      {
+        id: 'st-2',
+        name: 'Alex Rivera',
+        email: 'alex.ops@gather.io',
+        role: 'manager',
+        joinedDate: 'Joined Nov 2026',
+      },
+      {
+        id: 'st-3',
+        name: 'Tariq Hassan',
+        email: 'tariq.logistics@gather.io',
+        role: 'fulfillment',
+        joinedDate: 'Joined Nov 2026',
+      },
+    ]
+  })
+
+  // Shopify App Store Extensions State
+  const [installedApps, setInstalledApps] = useState<string[]>(() => {
+    const saved = localStorage.getItem('gather_merchant_installed_apps')
+    if (saved) {
+      try { return JSON.parse(saved) } catch (_) {}
+    }
+    return ['seo', 'chat', 'reviews', 'whatsapp']
+  })
+
+  // SaaS Subscription Plan State
+  const [saasPlan, setSaasPlan] = useState<'starter' | 'growth' | 'pro'>(() => {
+    return (localStorage.getItem('gather_merchant_saas_plan') as any) || 'growth'
+  })
+
+  // Multi-Warehouse Inventory Filter
+  const [selectedWarehouse, setSelectedWarehouse] = useState<'all' | 'hub-main' | 'depot-regional'>('all')
+
+  // Shopper Checkout Coupon Promo Code State
+  const [couponInput, setCouponInput] = useState('')
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponItem | null>(null)
+  const [couponError, setCouponError] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
+
+  // Memoized apps list with installation status
+  const merchantAppsList: MerchantApp[] = useMemo(() => [
+    {
+      id: 'seo',
+      name: 'SEO Suite Pro',
+      tagline: 'Boost Google rankings with structured data, auto sitemaps & rich cards',
+      category: 'Marketing',
+      icon: '🔍',
+      rating: 4.9,
+      installed: installedApps.includes('seo'),
+    },
+    {
+      id: 'chat',
+      name: 'Live Chat Support',
+      tagline: 'Direct WhatsApp and in-store messaging widget for shoppers',
+      category: 'Customer Support',
+      icon: '💬',
+      rating: 4.8,
+      installed: installedApps.includes('chat'),
+    },
+    {
+      id: 'reviews',
+      name: 'Photo Reviews & UGC',
+      tagline: 'Collect verified buyer photos, star ratings & product Q&As',
+      category: 'Conversion',
+      icon: '⭐',
+      rating: 4.9,
+      installed: installedApps.includes('reviews'),
+    },
+    {
+      id: 'whatsapp',
+      name: 'WhatsApp Order Alerts',
+      tagline: 'Automated order dispatch & courier updates via WhatsApp API',
+      category: 'Operations',
+      icon: '📱',
+      rating: 4.7,
+      installed: installedApps.includes('whatsapp'),
+    },
+  ], [installedApps])
 
   // Helper to look up product description by product ID
   const getProductDescription = (productId?: number | string | null): string => {
@@ -1108,8 +1287,37 @@ export function ShopView({
 
   const totalCartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0)
   const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0)
-  const shippingFee = cartSubtotal > 50 || cartSubtotal === 0 ? 0 : 9.99
-  const orderTotal = cartSubtotal + shippingFee
+  const baseShippingFee = cartSubtotal > 50 || cartSubtotal === 0 ? 0 : 9.99
+
+  // Calculate discount from active promo coupon
+  const discountAmount = useMemo(() => {
+    if (!appliedCoupon || cartSubtotal < appliedCoupon.minSpend) return 0
+    if (appliedCoupon.code === 'FREESHIP') return baseShippingFee
+    if (appliedCoupon.discountType === 'percentage') {
+      return (cartSubtotal * appliedCoupon.value) / 100
+    }
+    return Math.min(cartSubtotal, appliedCoupon.value)
+  }, [appliedCoupon, cartSubtotal, baseShippingFee])
+
+  const shippingFee = appliedCoupon?.code === 'FREESHIP' ? 0 : baseShippingFee
+  const orderTotal = Math.max(0, cartSubtotal - (appliedCoupon?.code === 'FREESHIP' ? 0 : discountAmount) + shippingFee)
+
+  function handleApplyCoupon(code: string) {
+    setCouponError('')
+    const normalized = code.trim().toUpperCase()
+    if (!normalized) return
+    const match = coupons.find(c => c.code === normalized && c.isActive)
+    if (!match) {
+      setCouponError('Invalid or inactive promo code. Try SAVE20, FREESHIP, or WELCOME10.')
+      return
+    }
+    if (cartSubtotal < match.minSpend) {
+      setCouponError(`Minimum spend of $${match.minSpend} required for promo code ${match.code}.`)
+      return
+    }
+    setAppliedCoupon(match)
+    setCouponInput('')
+  }
 
   function addToCart(product: Product, quantity = 1) {
     const existingIndex = cart.findIndex(item => item.product.id === product.id)
@@ -1544,8 +1752,91 @@ export function ShopView({
               onClick={() => setMerchantSubTab('inventory')}
             >
               <IconGrid size={15} />
-              <span>Inventory & Catalog</span>
+              <span>Inventory & Warehouses</span>
               <span className="merchant-subtab-badge secondary">{myShopProducts.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'builder' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('builder')}
+            >
+              <span>🎨</span>
+              <span>Store Builder & Themes</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'customers' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('customers')}
+            >
+              <span>👥</span>
+              <span>Customers & Segments</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'marketing' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('marketing')}
+            >
+              <span>📣</span>
+              <span>Marketing & Coupons</span>
+              <span className="merchant-subtab-badge">{coupons.filter(c => c.isActive).length}</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'delivery' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('delivery')}
+            >
+              <span>🚚</span>
+              <span>Couriers & Delivery</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'finance' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('finance')}
+            >
+              <span>💳</span>
+              <span>Finances & Payouts</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'staff' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('staff')}
+            >
+              <span>🛡️</span>
+              <span>Staff & Roles</span>
+              <span className="merchant-subtab-badge secondary">{staffList.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'apps' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('apps')}
+            >
+              <span>🧩</span>
+              <span>App Store</span>
+              <span className="merchant-subtab-badge">{installedApps.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'developer' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('developer')}
+            >
+              <span>⚡</span>
+              <span>Developer & Webhooks</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'loyalty' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('loyalty')}
+            >
+              <span>⭐</span>
+              <span>B2C Loyalty & VIP</span>
+            </button>
+            <button
+              type="button"
+              className={`merchant-subtab-btn ${merchantSubTab === 'subscription' ? 'active' : ''}`}
+              onClick={() => setMerchantSubTab('subscription')}
+            >
+              <span>🚀</span>
+              <span>SaaS Plan ({saasPlan.toUpperCase()})</span>
             </button>
             <button
               type="button"
@@ -1553,7 +1844,7 @@ export function ShopView({
               onClick={() => setMerchantSubTab('settings')}
             >
               <IconShieldCheck size={15} />
-              <span>Store Policies & Info</span>
+              <span>Policies & Info</span>
             </button>
 
             <button
@@ -2047,8 +2338,35 @@ export function ShopView({
                         </div>
                       </div>
 
-                      {/* Quick Status Advance Actions */}
+                      {/* Quick Status Advance Actions & Document Generator */}
                       <div className="merchant-order-actions-bar">
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            onClick={() => setActiveInvoiceOrder(order)}
+                          >
+                            <span>🧾</span> Print Invoice (PDF)
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            onClick={() =>
+                              setActiveTrackingOrder({
+                                orderCode: order.orderCode,
+                                courierName: 'Steadfast Courier',
+                                trackingId: `TRK-${order.id}9482`,
+                                status: order.status,
+                                destinationCity: order.shippingCity,
+                              })
+                            }
+                          >
+                            <span>🚚</span> Courier Tracking
+                          </button>
+                        </div>
+
                         {order.status === 'Processing' && (
                           <button
                             type="button"
@@ -2220,6 +2538,555 @@ export function ShopView({
                 >
                   <IconEdit size={15} /> Edit Store Info & Theme
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 5: STORE BUILDER & VISUAL THEMES
+              ========================================================= */}
+          {merchantSubTab === 'builder' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Storefront Builder & Visual Themes</h3>
+                  <small style={{ color: 'var(--muted)' }}>Customize your store layout, hero banners, brand sections, and gather.shop domain</small>
+                </div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setShowStoreBuilderModal(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <span>🎨</span> Open Visual Editor
+                </button>
+              </div>
+
+              <div className="myshop-details-grid">
+                <div className="myshop-detail-card">
+                  <span className="detail-label">Active Shopify Theme</span>
+                  <strong style={{ textTransform: 'capitalize' }}>
+                    {storeThemeConfig.themeId === 'dawn' ? 'Dawn (Clean Minimalist)' :
+                     storeThemeConfig.themeId === 'obsidian' ? 'Midnight Obsidian (Dark Luxury)' :
+                     storeThemeConfig.themeId === 'cyber' ? 'Cyberpunk Neon (Vibrant Tech)' :
+                     'Emerald Prestige (Botanical Elegance)'}
+                  </strong>
+                </div>
+                <div className="myshop-detail-card">
+                  <span className="detail-label">Custom Subdomain</span>
+                  <strong>https://{storeThemeConfig.subdomain}.gather.shop</strong>
+                </div>
+                <div className="myshop-detail-card">
+                  <span className="detail-label">Announcement Bar</span>
+                  <strong>{storeThemeConfig.announcementBar.enabled ? 'Enabled (Top Header)' : 'Disabled'}</strong>
+                </div>
+                <div className="myshop-detail-card">
+                  <span className="detail-label">Active Visual Sections</span>
+                  <strong>
+                    {[
+                      storeThemeConfig.sections.featuredCollection && 'Featured Collection',
+                      storeThemeConfig.sections.brandStory && 'Brand Story',
+                      storeThemeConfig.sections.testimonials && 'Reviews',
+                      storeThemeConfig.sections.newsletter && 'Newsletter',
+                    ].filter(Boolean).join(' • ')}
+                  </strong>
+                </div>
+              </div>
+
+              <div style={{ marginTop: '20px', padding: '24px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                <h4 style={{ margin: '0 0 10px 0', fontSize: '15px' }}>Live Storefront Hero Preview</h4>
+                <div style={{ padding: '30px', borderRadius: '14px', background: `linear-gradient(rgba(0,0,0,0.65), rgba(0,0,0,0.65)), url(${storeThemeConfig.heroBanner.bgUrl}) center/cover`, color: '#ffffff', textAlign: 'center' }}>
+                  <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 8px 0' }}>{storeThemeConfig.heroBanner.heading}</h2>
+                  <p style={{ margin: '0 0 16px 0', opacity: 0.9, maxWidth: '600px', marginInline: 'auto' }}>{storeThemeConfig.heroBanner.subheading}</p>
+                  <button type="button" className="button button-primary" style={{ padding: '8px 20px', borderRadius: '24px' }}>
+                    {storeThemeConfig.heroBanner.ctaText} →
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 6: CUSTOMERS & SEGMENTATION
+              ========================================================= */}
+          {merchantSubTab === 'customers' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Customer Directory & Segments</h3>
+                  <small style={{ color: 'var(--muted)' }}>Track lifetime value (LTV), repeat purchasers, and VIP consumer cohorts</small>
+                </div>
+              </div>
+
+              <div className="merchant-kpi-grid" style={{ marginBottom: '20px' }}>
+                <div className="merchant-kpi-card" style={{ padding: '16px' }}>
+                  <span className="kpi-label">👑 VIP Shoppers</span>
+                  <strong className="kpi-value">4 Shoppers</strong>
+                  <small className="kpi-helper">Spent &gt; $500 total</small>
+                </div>
+                <div className="merchant-kpi-card" style={{ padding: '16px' }}>
+                  <span className="kpi-label">🔁 Repeat Buyers</span>
+                  <strong className="kpi-value">9 Shoppers</strong>
+                  <small className="kpi-helper">2+ completed purchases</small>
+                </div>
+                <div className="merchant-kpi-card" style={{ padding: '16px' }}>
+                  <span className="kpi-label">✨ New Customers</span>
+                  <strong className="kpi-value">18 Shoppers</strong>
+                  <small className="kpi-helper">First order this month</small>
+                </div>
+                <div className="merchant-kpi-card" style={{ padding: '16px' }}>
+                  <span className="kpi-label">💰 Average LTV</span>
+                  <strong className="kpi-value">$184.20</strong>
+                  <small className="kpi-helper">Per customer lifetime</small>
+                </div>
+              </div>
+
+              <div className="recent-orders-table-wrapper">
+                <table className="merchant-table">
+                  <thead>
+                    <tr>
+                      <th>Customer Name</th>
+                      <th>Email / Contact</th>
+                      <th>Segment</th>
+                      <th>Total Orders</th>
+                      <th>Lifetime Spent (LTV)</th>
+                      <th>Last Purchase</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Sarah Jenkins</strong></td>
+                      <td>sarah.j@gmail.com</td>
+                      <td><span className="merchant-subtab-badge" style={{ background: '#fef3c7', color: '#b45309' }}>👑 VIP Shopper</span></td>
+                      <td>6 orders</td>
+                      <td><strong style={{ color: '#10b981' }}>$640.00</strong></td>
+                      <td>Yesterday</td>
+                    </tr>
+                    <tr>
+                      <td><strong>David Chen</strong></td>
+                      <td>d.chen@techmail.com</td>
+                      <td><span className="merchant-subtab-badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>🔁 Repeat Buyer</span></td>
+                      <td>3 orders</td>
+                      <td><strong style={{ color: '#10b981' }}>$320.50</strong></td>
+                      <td>3 days ago</td>
+                    </tr>
+                    <tr>
+                      <td><strong>Emma Watson</strong></td>
+                      <td>emma.w@outlook.com</td>
+                      <td><span className="merchant-subtab-badge" style={{ background: '#ecfdf5', color: '#047857' }}>✨ New Customer</span></td>
+                      <td>1 order</td>
+                      <td><strong style={{ color: '#10b981' }}>$89.99</strong></td>
+                      <td>Today</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 7: MARKETING & PROMOTIONS
+              ========================================================= */}
+          {merchantSubTab === 'marketing' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Marketing, Coupons & Flash Sales</h3>
+                  <small style={{ color: 'var(--muted)' }}>Drive sales with promo codes, seasonal flash sale timers, and customer newsletters</small>
+                </div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setShowMarketingModal(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <span>📣</span> Open Marketing Suite
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+                {coupons.map(coupon => (
+                  <div key={coupon.id} style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px', position: 'relative' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                      <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.05em', color: '#2563eb' }}>🏷️ {coupon.code}</span>
+                      <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: coupon.isActive ? '#ecfdf5' : '#fef2f2', color: coupon.isActive ? '#059669' : '#dc2626' }}>
+                        {coupon.isActive ? '● Active' : '● Paused'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '13px', color: 'var(--ink)' }}>
+                      <strong>{coupon.discountType === 'percentage' ? `${coupon.value}% OFF` : `$${coupon.value} FLAT OFF`}</strong> on orders over ${coupon.minSpend}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ padding: '20px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                <h4 style={{ margin: '0 0 8px 0', fontSize: '15px' }}>⚡ 24-Hour Flash Sale Countdown Timer</h4>
+                <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--muted)' }}>Active on store banner: Ends in 14 hours, 28 minutes. 15% storewide markdown.</p>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setShowMarketingModal(true)}
+                >
+                  Configure Flash Sale & Email Broadcast →
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 8: COURIERS & DELIVERY
+              ========================================================= */}
+          {merchantSubTab === 'delivery' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Courier Integrations & Live Tracking</h3>
+                  <small style={{ color: 'var(--muted)' }}>Connected logistics providers with automated dispatch and tracking webhooks</small>
+                </div>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setActiveTrackingOrder({
+                    orderCode: 'ORD-LIVE-771',
+                    courierName: 'Steadfast Courier',
+                    status: 'In Transit',
+                    destinationCity: 'Dhaka',
+                  })}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <span>🚚</span> Test Live Courier Tracking
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
+                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <strong style={{ fontSize: '15px' }}>Steadfast Courier</strong>
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: '#ecfdf5', color: '#059669' }}>Connected</span>
+                  </div>
+                  <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: 'var(--muted)' }}>API integration active. Next-day delivery across 64 districts with automated COD collection.</p>
+                  <small style={{ fontSize: '11px', color: '#2563eb' }}>Webhook: https://api.gather.shop/courier/steadfast</small>
+                </div>
+
+                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <strong style={{ fontSize: '15px' }}>Pathao Courier</strong>
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: '#ecfdf5', color: '#059669' }}>Connected</span>
+                  </div>
+                  <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: 'var(--muted)' }}>Same-day city express parcel fulfillment with real-time rider GPS tracking.</p>
+                  <small style={{ fontSize: '11px', color: '#2563eb' }}>Webhook: https://api.gather.shop/courier/pathao</small>
+                </div>
+
+                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <strong style={{ fontSize: '15px' }}>RedX Logistics</strong>
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: '#ecfdf5', color: '#059669' }}>Connected</span>
+                  </div>
+                  <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: 'var(--muted)' }}>Nationwide bulk parcel delivery with automated doorstep return pickups.</p>
+                  <small style={{ fontSize: '11px', color: '#2563eb' }}>Webhook: https://api.gather.shop/courier/redx</small>
+                </div>
+
+                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <strong style={{ fontSize: '15px' }}>DHL Express</strong>
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: '#eff6ff', color: '#1d4ed8' }}>Global Ready</span>
+                  </div>
+                  <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: 'var(--muted)' }}>Worldwide air shipping with automated customs clearance & duty documentation.</p>
+                  <small style={{ fontSize: '11px', color: '#2563eb' }}>Webhook: https://api.gather.shop/courier/dhl</small>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 9: FINANCES & PAYOUTS
+              ========================================================= */}
+          {merchantSubTab === 'finance' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Finances, Ledger & Merchant Payouts</h3>
+                  <small style={{ color: 'var(--muted)' }}>Request direct withdrawal of your store earnings to your bank account or MFS</small>
+                </div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setShowFinanceModal(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <span>💳</span> Request Payout / View Ledger
+                </button>
+              </div>
+
+              <div className="merchant-kpi-grid" style={{ marginBottom: '20px' }}>
+                <div className="merchant-kpi-card" style={{ padding: '16px' }}>
+                  <span className="kpi-label">Available for Payout</span>
+                  <strong className="kpi-value" style={{ color: '#10b981' }}>${merchantStats.totalRevenue.toFixed(2)}</strong>
+                  <small className="kpi-helper">Cleared & ready for transfer</small>
+                </div>
+                <div className="merchant-kpi-card" style={{ padding: '16px' }}>
+                  <span className="kpi-label">Escrow / Pending</span>
+                  <strong className="kpi-value" style={{ color: '#f59e0b' }}>$1,280.00</strong>
+                  <small className="kpi-helper">Orders currently in transit</small>
+                </div>
+                <div className="merchant-kpi-card" style={{ padding: '16px' }}>
+                  <span className="kpi-label">Settlement Cadence</span>
+                  <strong className="kpi-value">T+2 Daily</strong>
+                  <small className="kpi-helper">Automatic bank deposit</small>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 10: STAFF & ROLES
+              ========================================================= */}
+          {merchantSubTab === 'staff' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Store Team & Collaborator Roles</h3>
+                  <small style={{ color: 'var(--muted)' }}>Manage store permissions for owners, managers, fulfillment specialists, and support agents</small>
+                </div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setShowStaffModal(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <span>🛡️</span> Invite & Manage Staff
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+                {staffList.map(member => (
+                  <div key={member.id} style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+                      <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: '#2563eb', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>
+                        {member.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <strong style={{ fontSize: '14px', display: 'block' }}>{member.name}</strong>
+                        <small style={{ color: 'var(--muted)' }}>{member.email}</small>
+                      </div>
+                    </div>
+                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: '#eff6ff', color: '#1d4ed8', textTransform: 'uppercase' }}>
+                      Role: {member.role}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 11: SHOPIFY APP STORE EXTENSIONS
+              ========================================================= */}
+          {merchantSubTab === 'apps' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Shopify App Store & Integrations</h3>
+                  <small style={{ color: 'var(--muted)' }}>1-click install add-ons for SEO, WhatsApp order alerts, photo reviews, and multi-currency</small>
+                </div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setShowAppStoreModal(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <span>🧩</span> Browse App Store
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+                {[
+                  { id: 'seo', name: 'SEO Suite Pro', desc: 'Google Search rich snippets & JSON-LD schema' },
+                  { id: 'chat', name: 'Live Chat Widget', desc: 'Real-time customer support drawer on storefront' },
+                  { id: 'whatsapp', name: 'WhatsApp Order Alerts', desc: 'Instant dispatch & delivery SMS notifications' },
+                  { id: 'reviews', name: 'Photo Reviews Pro', desc: 'Verified buyer photo ratings & social proof' },
+                ].map(app => {
+                  const isInstalled = installedApps.includes(app.id)
+                  return (
+                    <div key={app.id} style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <strong style={{ fontSize: '15px' }}>{app.name}</strong>
+                        <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: isInstalled ? '#ecfdf5' : '#f1f5f9', color: isInstalled ? '#059669' : '#64748b' }}>
+                          {isInstalled ? '● Enabled' : '○ Available'}
+                        </span>
+                      </div>
+                      <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: 'var(--muted)' }}>{app.desc}</p>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        style={{ width: '100%', fontSize: '12px', padding: '6px' }}
+                        onClick={() => {
+                          const updated = isInstalled
+                            ? installedApps.filter(id => id !== app.id)
+                            : [...installedApps, app.id]
+                          setInstalledApps(updated)
+                          localStorage.setItem('gather_merchant_installed_apps', JSON.stringify(updated))
+                        }}
+                      >
+                        {isInstalled ? 'Disable Add-on' : '1-Click Install'}
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 12: DEVELOPER & WEBHOOKS
+              ========================================================= */}
+          {merchantSubTab === 'developer' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Developer API Keys & Webhooks Simulator</h3>
+                  <small style={{ color: 'var(--muted)' }}>Build custom headless storefronts, ERP integrations, and listen for store events</small>
+                </div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setShowDeveloperModal(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <span>⚡</span> Open Webhooks Console
+                </button>
+              </div>
+
+              <div style={{ padding: '20px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px', marginBottom: '16px' }}>
+                <span className="detail-label">Store Secret API Key (Live Environment)</span>
+                <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
+                  <input
+                    type="password"
+                    readOnly
+                    value="sk_live_gat_9824192847192837491"
+                    style={{ flex: 1, padding: '8px 12px', borderRadius: '10px', border: '1px solid var(--line)', background: 'var(--bg)', fontFamily: 'monospace' }}
+                  />
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      navigator.clipboard.writeText('sk_live_gat_9824192847192837491')
+                      setNotice('API Key copied to clipboard! 📋')
+                    }}
+                  >
+                    Copy Key
+                  </button>
+                </div>
+              </div>
+
+              <div className="recent-orders-table-wrapper">
+                <table className="merchant-table">
+                  <thead>
+                    <tr>
+                      <th>Event Topic</th>
+                      <th>Target Webhook URL</th>
+                      <th>Format</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><code>order.created</code></td>
+                      <td>https://your-server.com/webhooks/orders</td>
+                      <td>JSON Payload</td>
+                      <td><span style={{ color: '#10b981', fontWeight: 700 }}>● 200 OK (Healthy)</span></td>
+                    </tr>
+                    <tr>
+                      <td><code>order.fulfilled</code></td>
+                      <td>https://your-server.com/webhooks/fulfill</td>
+                      <td>JSON Payload</td>
+                      <td><span style={{ color: '#10b981', fontWeight: 700 }}>● 200 OK (Healthy)</span></td>
+                    </tr>
+                    <tr>
+                      <td><code>inventory.low</code></td>
+                      <td>https://your-server.com/webhooks/inventory</td>
+                      <td>JSON Payload</td>
+                      <td><span style={{ color: '#10b981', fontWeight: 700 }}>● 200 OK (Healthy)</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 13: B2C LOYALTY & VIP REWARDS
+              ========================================================= */}
+          {merchantSubTab === 'loyalty' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>B2C Consumer Loyalty & VIP Club</h3>
+                  <small style={{ color: 'var(--muted)' }}>Adapted for B2C consumer rewards: points per dollar, tier perks, and bundle savings</small>
+                </div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setShowLoyaltyModal(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <span>⭐</span> Configure Loyalty Rules
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                  <strong style={{ fontSize: '16px' }}>🥉 Bronze Member</strong>
+                  <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '4px 0 8px 0' }}>1 Point per $1 spent</p>
+                  <span style={{ fontSize: '11px', color: '#2563eb' }}>Entry level for all shoppers</span>
+                </div>
+                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                  <strong style={{ fontSize: '16px' }}>🥈 Silver Member</strong>
+                  <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '4px 0 8px 0' }}>1.25 Points per $1 spent</p>
+                  <span style={{ fontSize: '11px', color: '#2563eb' }}>Spend &gt; $100 / Free shipping perks</span>
+                </div>
+                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                  <strong style={{ fontSize: '16px' }}>🥇 Gold Member</strong>
+                  <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '4px 0 8px 0' }}>1.5 Points per $1 spent</p>
+                  <span style={{ fontSize: '11px', color: '#2563eb' }}>Spend &gt; $250 / 5% cash rebate</span>
+                </div>
+                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                  <strong style={{ fontSize: '16px' }}>💎 Platinum VIP</strong>
+                  <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '4px 0 8px 0' }}>2 Points per $1 spent</p>
+                  <span style={{ fontSize: '11px', color: '#2563eb' }}>Spend &gt; $500 / Concierge delivery</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
+              SUB-TAB 14: SAAS SUBSCRIPTION PLAN
+              ========================================================= */}
+          {merchantSubTab === 'subscription' && (
+            <div className="merchant-settings-view">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Shopify SaaS Subscription & Limits</h3>
+                  <small style={{ color: 'var(--muted)' }}>Manage merchant tier, payment billing cycle, and store capacity limits</small>
+                </div>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setShowSubscriptionModal(true)}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <span>🚀</span> Switch Plan
+                </button>
+              </div>
+
+              <div style={{ padding: '24px', background: 'linear-gradient(135deg, #1e3a8a, #2563eb)', color: '#ffffff', borderRadius: '18px', marginBottom: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                  <span style={{ textTransform: 'uppercase', fontSize: '12px', letterSpacing: '0.1em', opacity: 0.9 }}>Current SaaS Tier</span>
+                  <span style={{ padding: '4px 12px', borderRadius: '20px', background: 'rgba(255,255,255,0.25)', fontSize: '12px', fontWeight: 700 }}>● Active</span>
+                </div>
+                <h2 style={{ fontSize: '28px', fontWeight: 900, margin: '0 0 6px 0', textTransform: 'capitalize' }}>{saasPlan} Plan ({saasPlan === 'starter' ? '$0/mo' : saasPlan === 'growth' ? '$29/mo' : '$79/mo'})</h2>
+                <p style={{ margin: 0, opacity: 0.9, fontSize: '14px' }}>Unlimited product listings, automated multi-courier fulfillment, priority 24/7 merchant support.</p>
               </div>
             </div>
           )}
@@ -2425,12 +3292,41 @@ export function ShopView({
                   </div>
 
                   <div className="order-footer">
-                    <span>
-                      <strong>Ship to:</strong> {order.shippingAddress.fullName}, {order.shippingAddress.city}
-                    </span>
-                    <span>
-                      <strong>Payment:</strong> {order.paymentMethod}
-                    </span>
+                    <div>
+                      <span>
+                        <strong>Ship to:</strong> {order.shippingAddress.fullName}, {order.shippingAddress.city}
+                      </span>
+                      <span style={{ marginLeft: '12px' }}>
+                        <strong>Payment:</strong> {order.paymentMethod}
+                      </span>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                        onClick={() => setActiveInvoiceOrder(order)}
+                      >
+                        <span>🧾</span> View Commercial Invoice
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                        onClick={() =>
+                          setActiveTrackingOrder({
+                            orderCode: order.id,
+                            courierName: 'Steadfast Courier',
+                            trackingId: `TRK-${order.id.replace(/\D/g, '') || '892014'}`,
+                            status: order.status,
+                            destinationCity: order.shippingAddress.city,
+                          })
+                        }
+                      >
+                        <span>🚚</span> Track Courier Delivery
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -3275,11 +4171,63 @@ export function ShopView({
                     </label>
                   </div>
 
+                  {/* Promo & Discount Coupon Code Box */}
+                  <div style={{ padding: '14px', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: '14px', marginBottom: '16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span>🏷️</span> Discount Promo Code
+                      </span>
+                      {appliedCoupon && (
+                        <button
+                          type="button"
+                          onClick={() => setAppliedCoupon(null)}
+                          style={{ fontSize: '12px', color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <input
+                        type="text"
+                        placeholder="Try SAVE20, FREESHIP, WELCOME10"
+                        value={couponInput}
+                        onChange={e => setCouponInput(e.target.value.toUpperCase())}
+                        style={{ flex: 1, padding: '8px 12px', borderRadius: '10px', border: '1px solid var(--line)', background: 'var(--paper)', fontSize: '13px', textTransform: 'uppercase', fontWeight: 700 }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleApplyCoupon(couponInput)}
+                        className="button button-secondary"
+                        style={{ padding: '8px 14px', fontSize: '13px', fontWeight: 700 }}
+                      >
+                        Apply
+                      </button>
+                    </div>
+
+                    {couponError && (
+                      <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#ef4444' }}>{couponError}</p>
+                    )}
+
+                    {appliedCoupon && (
+                      <div style={{ marginTop: '8px', padding: '6px 10px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '8px', color: '#047857', fontSize: '12px', fontWeight: 600 }}>
+                        🎉 Promo Code <strong>{appliedCoupon.code}</strong> applied: -${discountAmount.toFixed(2)} off your order!
+                      </div>
+                    )}
+                  </div>
+
                   <div className="checkout-summary-box">
                     <div className="summary-line">
                       <span>Items ({totalCartItemsCount})</span>
                       <span>${cartSubtotal.toFixed(2)}</span>
                     </div>
+                    {discountAmount > 0 && (
+                      <div className="summary-line" style={{ color: '#059669', fontWeight: 700 }}>
+                        <span>Discount ({appliedCoupon?.code})</span>
+                        <span>-${discountAmount.toFixed(2)}</span>
+                      </div>
+                    )}
                     <div className="summary-line">
                       <span>Shipping Delivery</span>
                       <span>{shippingFee === 0 ? 'FREE' : `$${shippingFee.toFixed(2)}`}</span>
@@ -3336,6 +4284,31 @@ export function ShopView({
                     <strong>Total Paid:</strong>
                     <strong>${lastPlacedOrder.total.toFixed(2)}</strong>
                   </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', margin: '14px 0', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => setActiveInvoiceOrder(lastPlacedOrder)}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <span>🧾</span> Print Commercial Invoice
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => setActiveTrackingOrder({
+                      orderCode: lastPlacedOrder.id,
+                      courierName: 'Steadfast Courier',
+                      trackingId: `TRK-${lastPlacedOrder.id.replace(/\D/g, '') || '918294'}`,
+                      status: 'Processing',
+                      destinationCity: lastPlacedOrder.shippingAddress.city,
+                    })}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <span>🚚</span> Track Courier Delivery
+                  </button>
                 </div>
 
                 <div className="order-success-actions">
@@ -3575,6 +4548,138 @@ export function ShopView({
             </div>
           </div>
         </div>
+      )}
+
+      {/* =========================================================
+          SHOPIFY SAAS PLATFORM MODALS (10 EXTENSIONS)
+          ========================================================= */}
+
+      {/* 1. Commercial Invoice Modal */}
+      {activeInvoiceOrder && (
+        <InvoiceModal
+          order={activeInvoiceOrder}
+          shopName={userShop?.name || 'Gather Store'}
+          onClose={() => setActiveInvoiceOrder(null)}
+        />
+      )}
+
+      {/* 2. Live Courier Tracking Modal */}
+      {activeTrackingOrder && (
+        <CourierTrackingModal
+          orderCode={activeTrackingOrder.orderCode}
+          courierName={activeTrackingOrder.courierName || 'Steadfast Courier'}
+          trackingId={activeTrackingOrder.trackingId}
+          status={activeTrackingOrder.status || 'In Transit'}
+          destinationCity={activeTrackingOrder.destinationCity || 'Dhaka'}
+          onClose={() => setActiveTrackingOrder(null)}
+        />
+      )}
+
+      {/* 3. Storefront Builder & Visual Themes Modal */}
+      {showStoreBuilderModal && (
+        <StoreBuilderModal
+          shopName={userShop?.name || 'Gather Store'}
+          shopSlug={userShop?.name?.toLowerCase().replace(/\s+/g, '-') || 'gather-store'}
+          currentConfig={storeThemeConfig}
+          onSaveConfig={(cfg) => {
+            setStoreThemeConfig(cfg)
+            localStorage.setItem('gather_merchant_theme_config', JSON.stringify(cfg))
+            setShowStoreBuilderModal(false)
+          }}
+          onClose={() => setShowStoreBuilderModal(false)}
+        />
+      )}
+
+      {/* 4. Marketing, Coupons & Email Promotions Modal */}
+      {showMarketingModal && (
+        <MarketingModal
+          coupons={coupons}
+          onAddCoupon={(c) => {
+            const updated = [c, ...coupons]
+            setCoupons(updated)
+            localStorage.setItem('gather_merchant_coupons', JSON.stringify(updated))
+          }}
+          onToggleCoupon={(id) => {
+            const updated = coupons.map(c => c.id === id ? { ...c, isActive: !c.isActive } : c)
+            setCoupons(updated)
+            localStorage.setItem('gather_merchant_coupons', JSON.stringify(updated))
+          }}
+          onDeleteCoupon={(id) => {
+            const updated = coupons.filter(c => c.id !== id)
+            setCoupons(updated)
+            localStorage.setItem('gather_merchant_coupons', JSON.stringify(updated))
+          }}
+          onClose={() => setShowMarketingModal(false)}
+        />
+      )}
+
+      {/* 5. Store Staff & Roles Management Modal */}
+      {showStaffModal && (
+        <StaffManagementModal
+          staffList={staffList}
+          onAddStaff={(member) => {
+            const updated = [...staffList, member]
+            setStaffList(updated)
+            localStorage.setItem('gather_merchant_staff', JSON.stringify(updated))
+          }}
+          onRemoveStaff={(id) => {
+            const updated = staffList.filter(s => s.id !== id)
+            setStaffList(updated)
+            localStorage.setItem('gather_merchant_staff', JSON.stringify(updated))
+          }}
+          onClose={() => setShowStaffModal(false)}
+        />
+      )}
+
+      {/* 6. Shopify App Store Modal */}
+      {showAppStoreModal && (
+        <AppStoreModal
+          apps={merchantAppsList}
+          onToggleApp={(appId) => {
+            const updated = installedApps.includes(appId)
+              ? installedApps.filter(id => id !== appId)
+              : [...installedApps, appId]
+            setInstalledApps(updated)
+            localStorage.setItem('gather_merchant_installed_apps', JSON.stringify(updated))
+          }}
+          onClose={() => setShowAppStoreModal(false)}
+        />
+      )}
+
+      {/* 7. Developer & Webhooks Console Modal */}
+      {showDeveloperModal && (
+        <DeveloperModal
+          shopSlug={userShop?.name?.toLowerCase().replace(/\s+/g, '-') || 'gather-store'}
+          onClose={() => setShowDeveloperModal(false)}
+        />
+      )}
+
+      {/* 8. Finances & Merchant Payouts Modal */}
+      {showFinanceModal && (
+        <FinanceModal
+          netRevenue={merchantStats.totalRevenue || 12450.00}
+          onClose={() => setShowFinanceModal(false)}
+        />
+      )}
+
+      {/* 9. B2C Loyalty Rewards & VIP Club Modal */}
+      {showLoyaltyModal && (
+        <B2CLoyaltyModal
+          onClose={() => setShowLoyaltyModal(false)}
+        />
+      )}
+
+      {/* 10. SaaS Subscription & Limits Modal */}
+      {showSubscriptionModal && (
+        <SubscriptionModal
+          currentPlan={saasPlan}
+          onSelectPlan={(plan) => {
+            setSaasPlan(plan)
+            localStorage.setItem('gather_merchant_saas_plan', plan)
+            setShowSubscriptionModal(false)
+          }}
+          onClose={() => setShowSubscriptionModal(false)}
+        />
       )}
     </div>
   )

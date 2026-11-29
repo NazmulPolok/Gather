@@ -1,4 +1,5 @@
 from app.models.community import Community, CommunityMember
+from app.models.e2ee import CallSession, UserE2EEKey
 from app.models.group import Group
 from app.models.membership import Membership
 from app.models.message import Message
@@ -10,6 +11,7 @@ from app.models.shop import Order, OrderItem, Product, Shop
 from app.models.user import User
 
 __all__ = [
+    "CallSession",
     "Community",
     "CommunityMember",
     "Group",
@@ -27,6 +29,7 @@ __all__ = [
     "SavedPost",
     "Shop",
     "User",
+    "UserE2EEKey",
     "UserSession",
     "UserSettings",
 ]

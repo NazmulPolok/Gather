@@ -1,11 +1,12 @@
+import json
 from typing import Literal
-
 from pydantic import BaseModel, Field, field_validator
 
 
 class GroupCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     join_policy: Literal["open", "approval"] = "open"
+    group_type: Literal["group", "direct", "channel", "community"] = "group"
 
     @field_validator("name")
     @classmethod
@@ -20,24 +21,16 @@ class GroupUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     join_policy: Literal["open", "approval"] | None = None
     avatar_url: str | None = None
+    disappearing_timer: int | None = None
 
     @field_validator("name")
     @classmethod
     def trim_optional_name(cls, value: str | None) -> str | None:
-        if value is None:
-            raise ValueError("Group name cannot be null")
-        value = value.strip()
-        if not value:
-            raise ValueError("Group name cannot be empty")
+        if value is not None:
+            value = value.strip()
+            if not value:
+                raise ValueError("Group name cannot be empty")
         return value
-
-    @field_validator("join_policy")
-    @classmethod
-    def reject_null_policy(cls, value: str | None) -> str | None:
-        if value is None:
-            raise ValueError("Join policy cannot be null")
-        return value
-
 
 
 class GroupResponse(BaseModel):
@@ -47,4 +40,10 @@ class GroupResponse(BaseModel):
     owner_id: int
     join_policy: Literal["open", "approval"]
     avatar_url: str | None = None
+    group_type: Literal["group", "direct", "channel", "community"] = "group"
+    disappearing_timer: int = 0
+    is_archived: bool = False
+    is_muted: bool = False
+    pinned_message_id: int | None = None
+
     model_config = {"from_attributes": True}
