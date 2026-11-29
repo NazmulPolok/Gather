@@ -13,6 +13,7 @@ class ShopCreate(BaseModel):
     city: str | None = "Dhaka"
     logo_url: str | None = None
     banner_gradient: str | None = None
+    cover_url: str | None = None
     return_policy: str | None = "7 Days Replacement Warranty & 100% Genuine Guarantee"
 
 
@@ -27,6 +28,7 @@ class ShopUpdate(BaseModel):
     city: str | None = None
     logo_url: str | None = None
     banner_gradient: str | None = None
+    cover_url: str | None = None
     return_policy: str | None = None
 
 
@@ -45,6 +47,7 @@ class ShopResponse(BaseModel):
     city: str | None = None
     logo_url: str | None = None
     banner_gradient: str | None = None
+    cover_url: str | None = None
     return_policy: str | None = None
     rating: float = 5.0
     reviews_count: int = 0

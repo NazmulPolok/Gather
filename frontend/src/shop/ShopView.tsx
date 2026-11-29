@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   api,
+  getMediaUrl,
   type AuthUser,
   type ApiShop,
   type ApiProduct,
@@ -20,6 +21,14 @@ import { B2CLoyaltyModal } from './B2CLoyaltyModal'
 import { SubscriptionModal } from './SubscriptionModal'
 
 // --- Professional SVG Icons (Clean Vector Outlines) ---
+function IconCamera({ size = 16, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+      <circle cx="12" cy="13" r="3" />
+    </svg>
+  )
+}
 function IconPalette({ size = 16, className = '' }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -361,6 +370,7 @@ export interface UserShop {
   city: string
   logoUrl?: string
   bannerGradient?: string
+  coverUrl?: string
   returnPolicy: string
   rating: number
   reviewsCount: number
@@ -514,7 +524,15 @@ export function ShopView({
   const [shopReturnPolicy, setShopReturnPolicy] = useState('7 Days Replacement Warranty & 100% Genuine Guarantee')
   const [shopLogoUrl, setShopLogoUrl] = useState(LOGO_PRESETS[0].url)
   const [shopBannerGradient, setShopBannerGradient] = useState(BANNER_PRESETS[0].css)
+  const [shopCoverUrl, setShopCoverUrl] = useState('')
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false)
+  const [isUploadingCover, setIsUploadingCover] = useState(false)
   const [shopSuccessBanner, setShopSuccessBanner] = useState(false)
+
+  const shopLogoInputRef = useRef<HTMLInputElement>(null)
+  const shopCoverInputRef = useRef<HTMLInputElement>(null)
+  const directLogoInputRef = useRef<HTMLInputElement>(null)
+  const directCoverInputRef = useRef<HTMLInputElement>(null)
 
   // Add Product Modal states
   const [isAddProductModal, setIsAddProductModal] = useState(false)
@@ -857,6 +875,7 @@ export function ShopView({
           returnPolicy: shop.return_policy || '7 Days Replacement Warranty',
           logoUrl: shop.logo_url || LOGO_PRESETS[0].url,
           bannerGradient: shop.banner_gradient || BANNER_PRESETS[0].css,
+          coverUrl: shop.cover_url || undefined,
           rating: shop.rating,
           reviewsCount: shop.reviews_count,
           createdAt: new Date(shop.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
@@ -1082,6 +1101,7 @@ export function ShopView({
       setShopReturnPolicy(userShop.returnPolicy)
       setShopLogoUrl(userShop.logoUrl || LOGO_PRESETS[0].url)
       setShopBannerGradient(userShop.bannerGradient || BANNER_PRESETS[0].css)
+      setShopCoverUrl(userShop.coverUrl || '')
     } else {
       setShopName('')
       setShopTagline('')
@@ -1090,9 +1110,54 @@ export function ShopView({
       setShopCity('Dhaka')
       setShopAddress('')
       setShopDescription('')
+      setShopLogoUrl(LOGO_PRESETS[0].url)
+      setShopBannerGradient(BANNER_PRESETS[0].css)
+      setShopCoverUrl('')
     }
     setShopSuccessBanner(false)
     setIsOpenShopModal(true)
+  }
+
+  // Upload handler for Shop Logo (Profile Picture)
+  async function handleUploadLogoFile(e: React.ChangeEvent<HTMLInputElement>, isDirect = false) {
+    const file = e.target.files?.[0]
+    if (!file || !token) return
+    setIsUploadingLogo(true)
+    try {
+      const res = await api.uploadShopImage(token, file)
+      setShopLogoUrl(res.image_url)
+      if (isDirect && userShop) {
+        const updated = await api.updateMyShop(token, { logo_url: res.image_url })
+        setUserShop(prev => prev ? { ...prev, logoUrl: updated.logo_url || res.image_url } : null)
+        onUserShopChange?.(userShop ? { ...userShop, logoUrl: updated.logo_url || res.image_url } : null)
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not upload store logo')
+    } finally {
+      setIsUploadingLogo(false)
+      if (e.target) e.target.value = ''
+    }
+  }
+
+  // Upload handler for Shop Cover (Banner Picture)
+  async function handleUploadCoverFile(e: React.ChangeEvent<HTMLInputElement>, isDirect = false) {
+    const file = e.target.files?.[0]
+    if (!file || !token) return
+    setIsUploadingCover(true)
+    try {
+      const res = await api.uploadShopImage(token, file)
+      setShopCoverUrl(res.image_url)
+      if (isDirect && userShop) {
+        const updated = await api.updateMyShop(token, { cover_url: res.image_url })
+        setUserShop(prev => prev ? { ...prev, coverUrl: updated.cover_url || res.image_url } : null)
+        onUserShopChange?.(userShop ? { ...userShop, coverUrl: updated.cover_url || res.image_url } : null)
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Could not upload store cover photo')
+    } finally {
+      setIsUploadingCover(false)
+      if (e.target) e.target.value = ''
+    }
   }
 
   // Handle Open/Create Shop form submit
@@ -1116,6 +1181,7 @@ export function ShopView({
             return_policy: shopReturnPolicy.trim(),
             logo_url: shopLogoUrl,
             banner_gradient: shopBannerGradient,
+            cover_url: shopCoverUrl || undefined,
           })
         } else {
           resp = await api.createShop(token, {
@@ -1130,6 +1196,7 @@ export function ShopView({
             return_policy: shopReturnPolicy.trim(),
             logo_url: shopLogoUrl,
             banner_gradient: shopBannerGradient,
+            cover_url: shopCoverUrl || undefined,
           })
         }
 
@@ -1148,6 +1215,7 @@ export function ShopView({
           returnPolicy: resp.return_policy || '7 Days Replacement Warranty',
           logoUrl: resp.logo_url || LOGO_PRESETS[0].url,
           bannerGradient: resp.banner_gradient || BANNER_PRESETS[0].css,
+          coverUrl: resp.cover_url || undefined,
           rating: resp.rating,
           reviewsCount: resp.reviews_count,
           createdAt: new Date(resp.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
@@ -1320,6 +1388,7 @@ export function ShopView({
         city: publicShop.city || '',
         logoUrl: publicShop.logo_url || LOGO_PRESETS[0].url,
         bannerGradient: publicShop.banner_gradient || BANNER_PRESETS[0].css,
+        coverUrl: publicShop.cover_url || undefined,
         returnPolicy: publicShop.return_policy || '7 Days Replacement Warranty',
         rating: publicShop.rating,
         reviewsCount: publicShop.reviews_count,
@@ -1727,11 +1796,57 @@ export function ShopView({
       {activeTab === 'myshop' && isShopOwner && userShop ? (
         <section className="myshop-section">
           {/* Shop Hero Storefront Banner */}
-          <div className="myshop-hero-card" style={{ background: userShop.bannerGradient || BANNER_PRESETS[0].css }}>
+          <div
+            className="myshop-hero-card"
+            style={{
+              background: userShop.coverUrl
+                ? `url("${getMediaUrl(userShop.coverUrl)}") center/cover no-repeat`
+                : userShop.bannerGradient || BANNER_PRESETS[0].css,
+            }}
+          >
             <div className="myshop-banner-overlay" />
+            <input
+              type="file"
+              ref={directLogoInputRef}
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={e => handleUploadLogoFile(e, true)}
+            />
+            <input
+              type="file"
+              ref={directCoverInputRef}
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={e => handleUploadCoverFile(e, true)}
+            />
+            <button
+              type="button"
+              className="myshop-edit-cover-btn"
+              onClick={() => directCoverInputRef.current?.click()}
+              title="Change store cover banner"
+              disabled={isUploadingCover}
+            >
+              <IconCamera size={14} />
+              <span>{isUploadingCover ? 'Uploading…' : 'Edit Cover'}</span>
+            </button>
             <div className="myshop-hero-inner">
-              <div className="myshop-avatar-col">
-                <img src={userShop.logoUrl || LOGO_PRESETS[0].url} alt={userShop.name} className="myshop-logo-img" />
+              <div
+                className="myshop-avatar-col"
+                onClick={() => directLogoInputRef.current?.click()}
+                title="Click to change store profile photo / logo"
+              >
+                <img
+                  src={
+                    userShop.logoUrl?.startsWith('http') || userShop.logoUrl?.startsWith('data:')
+                      ? userShop.logoUrl
+                      : getMediaUrl(userShop.logoUrl || LOGO_PRESETS[0].url)
+                  }
+                  alt={userShop.name}
+                  className="myshop-logo-img"
+                />
+                <span className="myshop-logo-upload-overlay" title="Upload store logo">
+                  <IconCamera size={20} />
+                </span>
                 <span className="myshop-verified-badge" title="Verified Merchant">
                   <IconShieldCheck size={16} />
                 </span>
@@ -3148,11 +3263,26 @@ export function ShopView({
            VIEW 2: PUBLIC MERCHANT STOREFRONT (CUSTOMER BROWSING VIEW)
            ========================================================= */
         <section className="myshop-section">
-          <div className="myshop-hero-card" style={{ background: publicShopStore.bannerGradient || BANNER_PRESETS[0].css }}>
+          <div
+            className="myshop-hero-card"
+            style={{
+              background: publicShopStore.coverUrl
+                ? `url("${getMediaUrl(publicShopStore.coverUrl)}") center/cover no-repeat`
+                : publicShopStore.bannerGradient || BANNER_PRESETS[0].css,
+            }}
+          >
             <div className="myshop-banner-overlay" />
             <div className="myshop-hero-inner">
               <div className="myshop-avatar-col">
-                <img src={publicShopStore.logoUrl || LOGO_PRESETS[0].url} alt={publicShopStore.name} className="myshop-logo-img" />
+                <img
+                  src={
+                    publicShopStore.logoUrl?.startsWith('http') || publicShopStore.logoUrl?.startsWith('data:')
+                      ? publicShopStore.logoUrl
+                      : getMediaUrl(publicShopStore.logoUrl || LOGO_PRESETS[0].url)
+                  }
+                  alt={publicShopStore.name}
+                  className="myshop-logo-img"
+                />
                 <span className="myshop-verified-badge" title="Verified Merchant">
                   <IconShieldCheck size={16} />
                 </span>
@@ -3532,8 +3662,23 @@ export function ShopView({
                   Your storefront is registered and published on Gather Marketplace.
                 </p>
 
-                <div className="shop-card-preview" style={{ background: userShop?.bannerGradient || BANNER_PRESETS[0].css }}>
-                  <img src={userShop?.logoUrl || LOGO_PRESETS[0].url} alt="Logo" className="preview-logo" />
+                <div
+                  className="shop-card-preview"
+                  style={{
+                    background: userShop?.coverUrl
+                      ? `url("${getMediaUrl(userShop.coverUrl)}") center/cover no-repeat`
+                      : userShop?.bannerGradient || BANNER_PRESETS[0].css,
+                  }}
+                >
+                  <img
+                    src={
+                      userShop?.logoUrl?.startsWith('http') || userShop?.logoUrl?.startsWith('data:')
+                        ? userShop.logoUrl
+                        : getMediaUrl(userShop?.logoUrl || LOGO_PRESETS[0].url)
+                    }
+                    alt="Logo"
+                    className="preview-logo"
+                  />
                   <div>
                     <h4>{userShop?.name}</h4>
                     <p>{userShop?.tagline}</p>
@@ -3686,15 +3831,78 @@ export function ShopView({
                   />
                 </div>
 
-                {/* Section 4: Logo & Theme Previews */}
+                {/* Section 4: Store Profile & Cover Photos */}
                 <div className="form-section-title" style={{ marginTop: '16px' }}>
-                  <IconStar size={16} />
-                  <span>Store Logo & Cover Theme</span>
+                  <IconCamera size={16} />
+                  <span>Store Profile & Cover Photos</span>
                 </div>
 
+                {/* Profile Photo (1:1 Ratio) */}
                 <div className="checkout-input-row">
-                  <label>Pick a Store Logo Avatar</label>
-                  <div className="logo-presets-row">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label style={{ margin: 0 }}>Store Profile Picture (1:1 Ratio)</label>
+                    <span style={{ fontSize: '11px', color: 'var(--muted)' }}>Square 1:1 (PNG, JPG, WEBP)</span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '16px',
+                      padding: '12px',
+                      background: 'var(--card-bg, #f8fafc)',
+                      border: '1px solid var(--line)',
+                      borderRadius: '14px',
+                      marginTop: '6px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: 'relative',
+                        width: '72px',
+                        height: '72px',
+                        borderRadius: '16px',
+                        overflow: 'hidden',
+                        border: '2px solid var(--line)',
+                        background: '#0f172a',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <img
+                        src={
+                          shopLogoUrl?.startsWith('http') || shopLogoUrl?.startsWith('data:')
+                            ? shopLogoUrl
+                            : getMediaUrl(shopLogoUrl || LOGO_PRESETS[0].url)
+                        }
+                        alt="Logo Preview"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    </div>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <input
+                        type="file"
+                        ref={shopLogoInputRef}
+                        accept="image/*"
+                        style={{ display: 'none' }}
+                        onChange={e => handleUploadLogoFile(e, false)}
+                      />
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                          onClick={() => shopLogoInputRef.current?.click()}
+                          disabled={isUploadingLogo}
+                        >
+                          <IconCamera size={14} />
+                          <span>{isUploadingLogo ? 'Uploading…' : 'Upload Store Profile Pic'}</span>
+                        </button>
+                      </div>
+                      <span style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
+                        Or choose from preset store logos:
+                      </span>
+                    </div>
+                  </div>
+                  <div className="logo-presets-row" style={{ marginTop: '8px' }}>
                     {LOGO_PRESETS.map((preset, idx) => (
                       <button
                         key={idx}
@@ -3709,16 +3917,89 @@ export function ShopView({
                   </div>
                 </div>
 
-                <div className="checkout-input-row">
-                  <label>Pick a Store Cover Banner Theme</label>
-                  <div className="banner-presets-row">
+                {/* Cover Banner Photo */}
+                <div className="checkout-input-row" style={{ marginTop: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label style={{ margin: 0 }}>Store Cover Picture (Hero Ratio)</label>
+                    <span style={{ fontSize: '11px', color: 'var(--muted)' }}>Wide Banner Ratio</span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                      padding: '12px',
+                      background: 'var(--card-bg, #f8fafc)',
+                      border: '1px solid var(--line)',
+                      borderRadius: '14px',
+                      marginTop: '6px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: '90px',
+                        width: '100%',
+                        borderRadius: '12px',
+                        overflow: 'hidden',
+                        position: 'relative',
+                        background: shopCoverUrl
+                          ? `url("${getMediaUrl(shopCoverUrl)}") center/cover no-repeat`
+                          : shopBannerGradient || BANNER_PRESETS[0].css,
+                        border: '1px solid var(--line)',
+                      }}
+                    >
+                      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.45) 100%)' }} />
+                      <div style={{ position: 'absolute', bottom: '8px', left: '12px', color: '#fff', fontSize: '12px', fontWeight: 700, textShadow: '0 1px 3px rgba(0,0,0,0.8)' }}>
+                        {shopCoverUrl ? 'Custom Cover Image' : 'Theme Gradient'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                      <input
+                        type="file"
+                        ref={shopCoverInputRef}
+                        accept="image/*"
+                        style={{ display: 'none' }}
+                        onChange={e => handleUploadCoverFile(e, false)}
+                      />
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                          onClick={() => shopCoverInputRef.current?.click()}
+                          disabled={isUploadingCover}
+                        >
+                          <IconCamera size={14} />
+                          <span>{isUploadingCover ? 'Uploading…' : 'Upload Store Cover Pic'}</span>
+                        </button>
+                        {shopCoverUrl && (
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            style={{ padding: '6px 10px', fontSize: '12px', color: '#ef4444' }}
+                            onClick={() => setShopCoverUrl('')}
+                            title="Remove custom photo and use gradient"
+                          >
+                            Remove Cover Photo
+                          </button>
+                        )}
+                      </div>
+                      <span style={{ fontSize: '11.5px', color: 'var(--muted)' }}>
+                        Or choose from preset gradient themes:
+                      </span>
+                    </div>
+                  </div>
+                  <div className="banner-presets-row" style={{ marginTop: '8px' }}>
                     {BANNER_PRESETS.map(preset => (
                       <button
                         key={preset.id}
                         type="button"
-                        className={`banner-preset-btn ${shopBannerGradient === preset.css ? 'selected' : ''}`}
+                        className={`banner-preset-btn ${!shopCoverUrl && shopBannerGradient === preset.css ? 'selected' : ''}`}
                         style={{ background: preset.css }}
-                        onClick={() => setShopBannerGradient(preset.css)}
+                        onClick={() => {
+                          setShopCoverUrl('')
+                          setShopBannerGradient(preset.css)
+                        }}
                       >
                         <span>{preset.label}</span>
                       </button>

@@ -21,6 +21,7 @@ class Shop(Base):
     city: Mapped[str | None] = mapped_column(String(100), nullable=True)
     logo_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     banner_gradient: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    cover_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     return_policy: Mapped[str | None] = mapped_column(String(512), nullable=True)
     rating: Mapped[float] = mapped_column(Float, default=5.0, nullable=False)
     reviews_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

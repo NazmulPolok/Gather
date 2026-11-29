@@ -761,3 +761,37 @@ These entries summarize prior work and requests gathered before this maintenance
   - TypeScript validation (`npx tsc --noEmit`): 0 errors.
   - Production build (`npm run build`): 0 errors.
   - Redis cache flushed and backend restarted.
+
+---
+
+### Shop Profile Picture (Logo) and Cover Photo Customization Architecture
+- **Requirement:**
+  - Allow merchants/store owners to upload custom profile picture (logo) and cover photo (banner) for their shop while preserving the exact aspect ratios (1:1 square with rounded borders for logo, wide panoramic hero banner for cover).
+- **Backend Architecture:**
+  - **Database Migration:**
+    - Added `cover_url VARCHAR(512)` column to the `shops` table in PostgreSQL.
+  - **Models & Schemas:**
+    - `Shop` model in `backend/app/models/shop.py`: Added `cover_url: Mapped[str | None] = mapped_column(String(512), nullable=True)`.
+    - Pydantic schemas in `backend/app/schemas/shop.py`: Added `cover_url` to `ShopCreate`, `ShopUpdate`, and `ShopResponse`.
+  - **Endpoints (`backend/app/routers/shop.py`):**
+    - `POST /api/shop/upload`: Validates image MIME type, securely persists the file to `UPLOAD_DIR / "shops"`, and returns static media URL `/uploads/shops/{filename}`.
+    - Updated `create_shop`, `update_my_shop`, and `_format_shop_response` to accept and serialize `cover_url`.
+- **Frontend Architecture:**
+  - **Client API (`frontend/src/api/client.ts`):**
+    - Added `cover_url` to `ApiShop`, `createShop`, and `updateMyShop`.
+    - Added `api.uploadShopImage(token, file)` uploading via `FormData`.
+  - **Storefront View & Modals (`frontend/src/shop/ShopView.tsx`):**
+    - Direct Hero Customization:
+      - Owner can click the camera overlay on the 1:1 rounded square logo to upload a new profile picture directly.
+      - Owner can click "Edit Cover" in the top-right of the hero card to upload a new cover banner image directly.
+    - Modal Customization (Section 4):
+      - Clean custom upload preview cards for both 1:1 profile picture and wide cover banner photo.
+      - Allows selecting custom uploaded files or choosing preset logos and gradient themes.
+    - Public Store View (`publicShopStore`):
+      - Seamlessly displays custom cover images and profile pictures with fallback to gradients/presets for visitors.
+  - **Icon Standards:**
+    - Follows strict icon standard using crisp SVG line icons (`IconCamera`, `IconShieldCheck`, `IconStore`) with zero emojis or cartoon graphics.
+- **Verification & Status:**
+  - Database schema migrated and verified.
+  - TypeScript validation (`npx tsc --noEmit`): 0 errors.
+  - Production build (`npm run build`): 0 errors.

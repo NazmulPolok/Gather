@@ -1,11 +1,13 @@
 from datetime import datetime, timezone
+from pathlib import Path
 import re
 import secrets
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.dependencies import get_current_user
+from app.core.media import validate_image_file
 from app.db.session import get_db
 from app.models.shop import Order, OrderItem, Product, Shop
 from app.models.user import User
@@ -62,6 +64,7 @@ def _format_shop_response(shop: Shop, db: Session) -> ShopResponse:
         city=shop.city,
         logo_url=shop.logo_url,
         banner_gradient=shop.banner_gradient,
+        cover_url=getattr(shop, "cover_url", None),
         return_policy=shop.return_policy,
         rating=shop.rating,
         reviews_count=shop.reviews_count,
@@ -72,6 +75,23 @@ def _format_shop_response(shop: Shop, db: Session) -> ShopResponse:
 
 
 # --- SHOP MANAGEMENT ENDPOINTS ---
+
+UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
+SHOPS_DIR = UPLOAD_DIR / "shops"
+SHOPS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+@router.post("/upload")
+async def upload_shop_image(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+):
+    contents = await file.read()
+    ext = validate_image_file(contents, file.content_type or "")
+    filename = f"shop_{secrets.token_hex(12)}{ext}"
+    dest = SHOPS_DIR / filename
+    dest.write_bytes(contents)
+    return {"image_url": f"/uploads/shops/{filename}"}
 
 @router.get("/me", response_model=ShopResponse | None)
 def get_my_shop(
@@ -121,6 +141,7 @@ def create_shop(
         city=payload.city.strip() if payload.city else "Dhaka",
         logo_url=payload.logo_url,
         banner_gradient=payload.banner_gradient,
+        cover_url=payload.cover_url,
         return_policy=payload.return_policy,
         rating=5.0,
         reviews_count=0,
@@ -171,6 +192,8 @@ def update_my_shop(
         shop.logo_url = payload.logo_url
     if payload.banner_gradient is not None:
         shop.banner_gradient = payload.banner_gradient
+    if payload.cover_url is not None:
+        shop.cover_url = payload.cover_url
     if payload.return_policy is not None:
         shop.return_policy = payload.return_policy
 

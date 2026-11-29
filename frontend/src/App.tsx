@@ -113,6 +113,7 @@ export default function App() {
             city: shop.city || '',
             logoUrl: shop.logo_url || undefined,
             bannerGradient: shop.banner_gradient || undefined,
+            coverUrl: shop.cover_url || undefined,
             returnPolicy: shop.return_policy || '',
             rating: shop.rating,
             reviewsCount: shop.reviews_count,

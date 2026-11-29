@@ -349,6 +349,7 @@ export interface ApiShop {
   city: string | null
   logo_url: string | null
   banner_gradient: string | null
+  cover_url: string | null
   return_policy: string | null
   rating: number
   reviews_count: number
@@ -760,10 +761,18 @@ export const api = {
 
   // Shop APIs
   getMyShop: (token: string) => request<ApiShop | null>('/api/shop/me', {}, token),
-  createShop: (token: string, data: { name: string; tagline?: string; category: string; description?: string; email?: string; phone?: string; address?: string; city?: string; logo_url?: string; banner_gradient?: string; return_policy?: string }) =>
+  createShop: (token: string, data: { name: string; tagline?: string; category: string; description?: string; email?: string; phone?: string; address?: string; city?: string; logo_url?: string; banner_gradient?: string; cover_url?: string; return_policy?: string }) =>
     request<ApiShop>('/api/shop', { method: 'POST', body: JSON.stringify(data) }, token),
   updateMyShop: (token: string, data: Partial<ApiShop>) =>
     request<ApiShop>('/api/shop/me', { method: 'PATCH', body: JSON.stringify(data) }, token),
+  uploadShopImage: async (token: string, file: File): Promise<{ image_url: string }> => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return request<{ image_url: string }>('/api/shop/upload', {
+      method: 'POST',
+      body: formData,
+    }, token)
+  },
   getPublicShop: (shopIdOrSlug: string) =>
     request<ApiShop>(`/api/shop/public/${shopIdOrSlug}`),
   getProducts: (params?: { category?: string; query?: string; shop_id?: number; sort_by?: string }) => {
