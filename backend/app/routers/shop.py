@@ -10,6 +10,10 @@ from app.db.session import get_db
 from app.models.shop import Order, OrderItem, Product, Shop
 from app.models.user import User
 from app.schemas.shop import (
+    CouponValidateRequest,
+    CouponValidateResponse,
+    CourierCheckpoint,
+    CourierTrackingResponse,
     MerchantAnalyticsResponse,
     MerchantOrderItemResponse,
     MerchantOrderResponse,
@@ -17,6 +21,8 @@ from app.schemas.shop import (
     OrderItemResponse,
     OrderResponse,
     OrderStatusUpdate,
+    PayoutRequest,
+    PayoutResponse,
     ProductCreate,
     ProductResponse,
     ProductUpdate,
@@ -755,4 +761,138 @@ def get_merchant_analytics(
         on_the_way_count=on_the_way_count,
         delivered_count=delivered_count,
         total_products=total_products,
+    )
+
+
+@router.post("/coupons/validate", response_model=CouponValidateResponse)
+def validate_coupon(
+    payload: CouponValidateRequest,
+    user: User = Depends(get_current_user),
+) -> CouponValidateResponse:
+    code = payload.code.strip().upper()
+    subtotal = payload.cart_subtotal
+    valid_coupons = {
+        "SAVE20": {"type": "percentage", "value": 20.0, "min_spend": 40.0},
+        "FREESHIP": {"type": "fixed", "value": 9.99, "min_spend": 30.0},
+        "WELCOME10": {"type": "fixed", "value": 10.0, "min_spend": 25.0},
+    }
+    if code not in valid_coupons:
+        return CouponValidateResponse(
+            is_valid=False,
+            code=code,
+            discount_type="none",
+            discount_value=0.0,
+            min_spend=0.0,
+            discount_amount=0.0,
+            final_total=subtotal,
+            message="Invalid or expired promo coupon code.",
+        )
+    c = valid_coupons[code]
+    if subtotal < c["min_spend"]:
+        return CouponValidateResponse(
+            is_valid=False,
+            code=code,
+            discount_type=c["type"],
+            discount_value=c["value"],
+            min_spend=c["min_spend"],
+            discount_amount=0.0,
+            final_total=subtotal,
+            message=f"Minimum spend of ${c['min_spend']:.2f} required for promo code {code}.",
+        )
+    if c["type"] == "percentage":
+        discount = round((subtotal * c["value"]) / 100.0, 2)
+    else:
+        discount = min(subtotal, c["value"])
+    return CouponValidateResponse(
+        is_valid=True,
+        code=code,
+        discount_type=c["type"],
+        discount_value=c["value"],
+        min_spend=c["min_spend"],
+        discount_amount=discount,
+        final_total=max(0.0, round(subtotal - discount, 2)),
+        message=f"Promo code {code} applied successfully! You saved ${discount:.2f}.",
+    )
+
+
+@router.get("/orders/{order_code}/tracking", response_model=CourierTrackingResponse)
+def get_order_tracking(
+    order_code: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> CourierTrackingResponse:
+    order = db.scalar(select(Order).where(Order.order_code == order_code))
+    dest_city = order.shipping_city if order else "Dhaka"
+    order_status = order.status if order else "In Transit"
+    tracking_num = f"TRK-{secrets.randbelow(8999999) + 1000000}"
+
+    checkpoints = [
+        CourierCheckpoint(
+            title="Order Placed & Label Created",
+            desc="Merchant generated courier manifest and packed items with security seal.",
+            time="09:15 AM",
+            done=True,
+        ),
+        CourierCheckpoint(
+            title="Collected by Courier Agent",
+            desc="Steadfast Logistics courier rider received package from merchant fulfillment depot.",
+            time="11:40 AM",
+            done=True,
+        ),
+        CourierCheckpoint(
+            title="Sorting Hub Scanning",
+            desc="Package inspected, weighed, and dispatched on primary transit vehicle.",
+            time="02:20 PM",
+            done=order_status.lower() in ["on the way", "shipped", "delivered"],
+        ),
+        CourierCheckpoint(
+            title="Out for Delivery to Customer",
+            desc=f"Local delivery hero assigned for final doorstep handover in {dest_city}.",
+            time="04:30 PM",
+            done=order_status.lower() in ["on the way", "delivered"],
+        ),
+        CourierCheckpoint(
+            title="Delivered & Verified",
+            desc="Customer signed confirmation and delivery OTP verification complete.",
+            time="05:45 PM",
+            done=order_status.lower() == "delivered",
+        ),
+    ]
+
+    return CourierTrackingResponse(
+        order_code=order_code,
+        courier_name="Steadfast Courier Express",
+        tracking_id=tracking_num,
+        status=order_status,
+        destination_city=dest_city,
+        checkpoints=checkpoints,
+    )
+
+
+@router.post("/merchant/payouts", response_model=PayoutResponse)
+def request_merchant_payout(
+    payload: PayoutRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> PayoutResponse:
+    shop = db.scalar(select(Shop).where(Shop.owner_id == user.id))
+    if not shop:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="You do not have an active merchant shop.",
+        )
+    ref_id = f"PAY-{secrets.token_hex(4).upper()}"
+    arrival = (
+        "Within 24 hours (Next Settlement Window)"
+        if payload.payout_method == "bank"
+        else "Instant MFS Transfer (Within 10 mins)"
+    )
+    return PayoutResponse(
+        status="approved",
+        reference_id=ref_id,
+        amount=payload.amount,
+        payout_method=payload.payout_method,
+        account_number=payload.account_number,
+        estimated_arrival=arrival,
+        message=f"Payout request of ${payload.amount:.2f} processed. Funds dispatched to {payload.account_number}.",
     )

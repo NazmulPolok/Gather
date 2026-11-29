@@ -183,3 +183,52 @@ class MerchantAnalyticsResponse(BaseModel):
     delivered_count: int
     total_products: int
 
+
+class CouponValidateRequest(BaseModel):
+    code: str
+    cart_subtotal: float
+
+
+class CouponValidateResponse(BaseModel):
+    is_valid: bool
+    code: str
+    discount_type: str
+    discount_value: float
+    min_spend: float
+    discount_amount: float
+    final_total: float
+    message: str
+
+
+class CourierCheckpoint(BaseModel):
+    title: str
+    desc: str
+    time: str
+    done: bool
+
+
+class CourierTrackingResponse(BaseModel):
+    order_code: str
+    courier_name: str
+    tracking_id: str
+    status: str
+    destination_city: str
+    checkpoints: list[CourierCheckpoint]
+
+
+class PayoutRequest(BaseModel):
+    amount: float = Field(..., gt=0)
+    payout_method: str = Field(..., max_length=32)
+    account_number: str = Field(..., max_length=100)
+    bank_name: str | None = None
+
+
+class PayoutResponse(BaseModel):
+    status: str
+    reference_id: str
+    amount: float
+    payout_method: str
+    account_number: str
+    estimated_arrival: str
+    message: str
+
