@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import hashlib
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,8 +9,6 @@ from app.core.dependencies import get_current_user
 from app.core.ws_manager import manager
 from app.db.session import get_db
 from app.models.e2ee import CallSession, UserE2EEKey
-from app.models.group import Group
-from app.models.membership import Membership
 from app.models.user import User
 from app.schemas.message import (
     CallInitiateRequest,

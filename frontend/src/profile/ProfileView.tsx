@@ -71,7 +71,6 @@ export function ProfileView({
   const [friendsLoading, setFriendsLoading] = useState(false)
   const [friendSearchQuery, setFriendSearchQuery] = useState('')
   const [targetFriendStatus, setTargetFriendStatus] = useState<'none' | 'pending_sent' | 'pending_received' | 'friends' | 'blocked'>('none')
-  const [targetRequestId, setTargetRequestId] = useState<number | null>(null)
   const [friendActionBusy, setFriendActionBusy] = useState(false)
   const [showFriendMenuId, setShowFriendMenuId] = useState<number | null>(null)
 
@@ -134,7 +133,6 @@ export function ProfileView({
             const statusRes = await api.getFriendStatus(token, prof.id)
             if (live) {
               setTargetFriendStatus(statusRes.status)
-              setTargetRequestId(statusRes.request_id || null)
             }
           } catch {
             // Ignore status check error
@@ -438,9 +436,8 @@ export function ProfileView({
     if (!profile) return
     setFriendActionBusy(true)
     try {
-      const res = await api.sendFriendRequest(token, profile.id)
-      setTargetFriendStatus(res.status)
-      setTargetRequestId(res.request_id || null)
+      await api.sendFriendRequest(token, profile.id)
+      setTargetFriendStatus('pending_sent')
       setNotice('Friend request sent!')
       setTimeout(() => setNotice(''), 3500)
     } catch (err) {
@@ -454,9 +451,8 @@ export function ProfileView({
     if (!profile) return
     setFriendActionBusy(true)
     try {
-      const res = await api.acceptFriendRequest(token, profile.id)
+      await api.acceptFriendRequest(token, profile.id)
       setTargetFriendStatus('friends')
-      setTargetRequestId(res.request_id || null)
       setNotice('Friend request accepted!')
       setTimeout(() => setNotice(''), 3500)
     } catch (err) {
@@ -472,7 +468,6 @@ export function ProfileView({
     try {
       await api.cancelFriendRequest(token, profile.id)
       setTargetFriendStatus('none')
-      setTargetRequestId(null)
       setNotice('Friend request cancelled.')
       setTimeout(() => setNotice(''), 3500)
     } catch (err) {

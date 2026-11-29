@@ -23,8 +23,8 @@ import { ForwardModal } from './ForwardModal'
 import { DisappearingSettingsModal } from './DisappearingSettingsModal'
 import { DirectChatStarterModal } from './DirectChatStarterModal'
 import { StoreCatalogShareModal } from './StoreCatalogShareModal'
-import { OfflineQueueManager, type QueuedMessage } from './offlineQueue'
-import { getOrCreateDeviceKeys, encryptE2EEMessage, decryptE2EEMessage, getSharedChannelSecret } from './crypto'
+import { OfflineQueueManager } from './offlineQueue'
+import { getOrCreateDeviceKeys } from './crypto'
 
 // Professional Meta / Facebook Messenger-style SVG Vector Icons
 const ChatIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
@@ -233,7 +233,7 @@ export function ChatHome({
   notificationTarget,
   onNotificationHandled,
   unreadGroups,
-  onUnreadGroups,
+  onUnreadGroups: _onUnreadGroups,
   pendingDirectChatPeer,
   onPendingDirectChatHandled,
 }: {
@@ -242,7 +242,7 @@ export function ChatHome({
   notificationTarget: NotificationItem | null
   onNotificationHandled: () => void
   unreadGroups: Record<number, number>
-  onUnreadGroups: (counts: Record<number, number>) => void
+  onUnreadGroups?: (counts: Record<number, number>) => void
   pendingDirectChatPeer?: AuthUser | null
   onPendingDirectChatHandled?: () => void
 }) {
@@ -270,8 +270,6 @@ export function ChatHome({
   const [renameBusy, setRenameBusy] = useState(false)
   const groupFileInputRef = useRef<HTMLInputElement | null>(null)
   const [savingGroupPhoto, setSavingGroupPhoto] = useState(false)
-  const [pendingHeaderPhoto, setPendingHeaderPhoto] = useState<File | null>(null)
-  const [pendingHeaderPreview, setPendingHeaderPreview] = useState<string | null>(null)
   const [typingUsers, setTypingUsers] = useState<Record<number, { name: string; avatar_url?: string | null; is_anonymous?: boolean; lastActive: number }>>({})
   const [onlineUserIds, setOnlineUserIds] = useState<Set<number>>(new Set())
   const wsRef = useRef<WebSocket | null>(null)
@@ -279,7 +277,6 @@ export function ChatHome({
   const isCurrentlyTypingRef = useRef(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const [chatError, setChatError] = useState('')
   const [messageToDelete, setMessageToDelete] = useState<Message | null>(null)
   const [deletingMessage, setDeletingMessage] = useState(false)
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
@@ -392,7 +389,6 @@ export function ChatHome({
   const [replyingToMessage, setReplyingToMessage] = useState<Message | null>(null)
   const [isRecordingVoice, setIsRecordingVoice] = useState(false)
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false)
-  const [isE2EEActive, setIsE2EEActive] = useState(true)
 
   // Offline queue manager
   const offlineQueueRef = useRef<OfflineQueueManager>(new OfflineQueueManager(user.id))
@@ -561,10 +557,10 @@ export function ChatHome({
       const updated = await api.editMessage(token, activeGroup.id, messageId, newBody)
       setMessages(current => current.map(m => (m.id === messageId ? updated : m)))
       setNotice('Message edited.')
-      setChatError('')
+      setError('')
     } catch (cause) {
       const msg = cause instanceof Error ? cause.message : 'Could not edit message'
-      setChatError(msg)
+      setError(msg)
       throw cause
     }
   }
@@ -651,9 +647,9 @@ export function ChatHome({
           })
           return merged
         })
-        setChatError('')
+        setError('')
       } catch (cause) {
-        if (!quiet) setChatError(cause instanceof Error ? cause.message : 'Could not load messages')
+        if (!quiet) setError(cause instanceof Error ? cause.message : 'Could not load messages')
       } finally {
         if (!quiet) setLoadingMessages(false)
       }
@@ -773,20 +769,6 @@ export function ChatHome({
     } finally {
       setSavingGroupPhoto(false)
     }
-  }
-
-  async function handleSaveHeaderPhoto() {
-    if (!pendingHeaderPhoto) return
-    await uploadGroupPhoto(pendingHeaderPhoto)
-    handleCancelHeaderPhoto()
-  }
-
-  function handleCancelHeaderPhoto() {
-    if (pendingHeaderPreview) {
-      URL.revokeObjectURL(pendingHeaderPreview)
-    }
-    setPendingHeaderPhoto(null)
-    setPendingHeaderPreview(null)
   }
 
   function sendTypingEvent(isTyping: boolean) {
@@ -1106,7 +1088,7 @@ export function ChatHome({
     if (!file) return
     e.target.value = ''
     if (file.size > 10 * 1024 * 1024) {
-      setChatError('Image size cannot exceed 10MB.')
+      setError('Image size cannot exceed 10MB.')
       return
     }
     setAttachedImage(file)
@@ -1143,7 +1125,7 @@ export function ChatHome({
       setMessages(curr => [...curr, sent])
       setReplyingToMessage(null)
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Failed to send voice message')
+      setError(err instanceof Error ? err.message : 'Failed to send voice message')
     } finally {
       setBusy(false)
     }
@@ -1168,7 +1150,7 @@ export function ChatHome({
       setMessages(curr => [...curr, sent])
       setReplyingToMessage(null)
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Failed to upload attachment')
+      setError(err instanceof Error ? err.message : 'Failed to upload attachment')
     } finally {
       setBusy(false)
     }
@@ -1179,7 +1161,7 @@ export function ChatHome({
     if (!activeGroup) return
     setShowAttachmentMenu(false)
     if (!navigator.geolocation) {
-      setChatError('Geolocation is not supported by your browser.')
+      setError('Geolocation is not supported by your browser.')
       return
     }
 
@@ -1200,11 +1182,11 @@ export function ChatHome({
           setMessages(curr => [...curr, sent])
           setReplyingToMessage(null)
         } catch (err) {
-          setChatError('Could not send location')
+          setError('Could not send location')
         }
       },
-      err => {
-        setChatError('Could not retrieve current location')
+      () => {
+        setError('Could not retrieve current location')
       }
     )
   }
@@ -1223,7 +1205,7 @@ export function ChatHome({
       setMessages(curr => [...curr, sent])
       setReplyingToMessage(null)
     } catch (err) {
-      setChatError('Could not share product')
+      setError('Could not share product')
     }
   }
 
@@ -1239,7 +1221,7 @@ export function ChatHome({
     }
     sendTypingEvent(false)
     setBusy(true)
-    setChatError('')
+    setError('')
 
     const tempId = -Date.now()
     const clientMsgId = `client_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`
@@ -1346,7 +1328,7 @@ export function ChatHome({
       setMessages(current =>
         current.map(m => (m.id === tempId ? { ...m, delivery_status: undefined, status: 'sending' } : m))
       )
-      setChatError(cause instanceof Error ? cause.message : 'Message could not be sent')
+      setError(cause instanceof Error ? cause.message : 'Message could not be sent')
     } finally {
       setBusy(false)
     }
@@ -1360,7 +1342,7 @@ export function ChatHome({
         current.map(item => (item.user_id === member.user_id ? { ...item, status: 'active' } : item))
       )
     } catch (cause) {
-      setChatError(cause instanceof Error ? cause.message : 'Could not approve member')
+      setError(cause instanceof Error ? cause.message : 'Could not approve member')
     }
   }
 
@@ -1370,9 +1352,9 @@ export function ChatHome({
       await api.removeMember(token, activeGroup.id, member.user_id)
       setMembers(current => current.filter(item => item.user_id !== member.user_id))
       setNotice(`${member.email} was removed from the group.`)
-      setChatError('')
+      setError('')
     } catch (cause) {
-      setChatError(cause instanceof Error ? cause.message : 'Could not remove member')
+      setError(cause instanceof Error ? cause.message : 'Could not remove member')
     }
   }
 
@@ -1383,9 +1365,9 @@ export function ChatHome({
       setMembers(current => current.map(item => (item.user_id === member.user_id ? { ...item, role } : item)))
       const targetName = [member.first_name, member.last_name].filter(Boolean).join(' ') || member.username
       setNotice(`${targetName} role updated to ${role.toUpperCase()}.`)
-      setChatError('')
+      setError('')
     } catch (cause) {
-      setChatError(cause instanceof Error ? cause.message : 'Could not update role')
+      setError(cause instanceof Error ? cause.message : 'Could not update role')
     }
   }
 
@@ -1403,9 +1385,9 @@ export function ChatHome({
           ? `${member.user_id === user.id ? 'Your' : `${targetName}’s`} nickname set to “${res.nickname}”.`
           : `${member.user_id === user.id ? 'Your' : `${targetName}’s`} nickname cleared.`
       )
-      setChatError('')
+      setError('')
     } catch (cause) {
-      setChatError(cause instanceof Error ? cause.message : 'Could not update nickname')
+      setError(cause instanceof Error ? cause.message : 'Could not update nickname')
     }
   }
 
@@ -1427,7 +1409,7 @@ export function ChatHome({
           : `You left “${name}”.`
       )
     } catch (cause) {
-      setChatError(cause instanceof Error ? cause.message : 'Could not leave group')
+      setError(cause instanceof Error ? cause.message : 'Could not leave group')
     }
   }
 
@@ -1540,8 +1522,6 @@ export function ChatHome({
       setBusy(false)
     }
   }
-
-  const handleStartDirectWithFriend = handleStartDirectWithUser
 
   const matchingFriends = chatSearchQuery.trim()
     ? confirmedFriends.filter(f => {
@@ -1866,7 +1846,6 @@ export function ChatHome({
               const isActive = activeGroup?.id === group.id
               const isStarred = starredGroupIds.has(group.id)
               const isMuted = group.is_muted_by?.includes(user.id)
-              const isArchived = group.is_archived_by?.includes(user.id)
               const unread = unreadGroups[group.id] || 0
 
               return (
@@ -2001,7 +1980,7 @@ export function ChatHome({
               <div className="group-avatar-wrapper">
                 <span className="group-avatar header-group-avatar">
                   <GroupAvatar
-                    avatarUrl={pendingHeaderPreview || activeGroup.avatar_url}
+                    avatarUrl={activeGroup.avatar_url}
                     name={activeGroup.name}
                     size={42}
                   />
@@ -2021,8 +2000,7 @@ export function ChatHome({
                           setError('Group photo cannot exceed 10MB.')
                           return
                         }
-                        setPendingHeaderPhoto(file)
-                        setPendingHeaderPreview(URL.createObjectURL(file))
+                        void uploadGroupPhoto(file)
                       }}
                     />
                     <button
@@ -2879,7 +2857,6 @@ function MessageBubble({
   currentUsername?: string
   currentUserId: number
 }) {
-  const [showStatusDetails, setShowStatusDetails] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editDraft, setEditDraft] = useState(message.body || '')
   const [isSavingEdit, setIsSavingEdit] = useState(false)
@@ -3088,7 +3065,6 @@ function MessageBubble({
           ) : (
             <div
               className={`message-bubble ${own ? 'bubble-own' : ''} ${isAnon ? 'bubble-anon' : ''}`}
-              onClick={() => own && setShowStatusDetails(v => !v)}
               title={own ? `Status: ${seenText}` : undefined}
             >
               {/* Quoted Reply inside bubble */}

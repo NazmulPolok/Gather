@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import secrets
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from sqlalchemy import func, not_, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.cache import cache, make_key, invalidate_feed
@@ -17,7 +17,7 @@ from app.db.session import get_db
 from app.models.community import Community, CommunityMember
 from app.models.notification import Notification
 from app.models.post import Post, PostComment, PostReaction
-from app.models.settings import PostInteraction, SavedPost, UserSettings
+from app.models.settings import PostInteraction, SavedPost
 from app.models.user import User
 from app.schemas.feed import (
     AuthorSummary,

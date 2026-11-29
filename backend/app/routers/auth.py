@@ -12,7 +12,6 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.cache import cache
 from app.core.config import settings
 from app.core.dependencies import get_current_user
 from app.core.media import safe_delete_upload_file, validate_image_file

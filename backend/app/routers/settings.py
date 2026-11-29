@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import get_current_user
 from app.db.session import get_db
 from app.models.post import Post, PostComment, PostReaction
-from app.models.settings import PostInteraction, SavedPost, UserSession, UserSettings
+from app.models.settings import UserSession, UserSettings
 from app.models.user import User
 from app.schemas.settings import (
     UserSessionResponse,

@@ -16,7 +16,6 @@ export function CourierTrackingModal({
   onClose,
 }: CourierTrackingModalProps) {
   const isDelivered = status.toLowerCase() === 'delivered'
-  const isCancelled = status.toLowerCase() === 'cancelled'
 
   const steps = [
     {

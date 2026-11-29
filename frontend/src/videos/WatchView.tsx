@@ -40,15 +40,6 @@ function IconPlay({ size = 16, fill = false }: { size?: number; fill?: boolean }
   )
 }
 
-function IconPause({ size = 16 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" stroke="none">
-      <rect x="6" y="4" width="4" height="16" rx="1" />
-      <rect x="14" y="4" width="4" height="16" rx="1" />
-    </svg>
-  )
-}
-
 function IconThumbUp({ size = 16, active = false }: { size?: number; active?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -214,25 +205,6 @@ function IconPin({ size = 14 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" stroke="none">
       <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
-    </svg>
-  )
-}
-
-function IconVolume({ size = 16, muted = false }: { size?: number; muted?: boolean }) {
-  if (muted) {
-    return (
-      <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-        <line x1="23" y1="9" x2="17" y2="15" />
-        <line x1="17" y1="9" x2="23" y2="15" />
-      </svg>
-    )
-  }
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
     </svg>
   )
 }
@@ -433,7 +405,7 @@ export function WatchView({
   user,
   openPageTrigger,
   onOpenPageTriggerHandled,
-  onOpenProfile,
+  onOpenProfile: _onOpenProfile,
 }: WatchViewProps) {
   // Core Data
   const [pages, setPages] = useState<CommunitySummary[]>([])
@@ -451,14 +423,10 @@ export function WatchView({
   const [searchQuery, setSearchQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState<string>('All')
-  const [selectedPageSlug, setSelectedPageSlug] = useState<string | null>(null)
 
   // Watch Theater Active Post (Feature 1.1)
   const [activeWatchPost, setActiveWatchPost] = useState<PostItem | null>(null)
   const [videoCurrentTime, setVideoCurrentTime] = useState(0)
-  const [videoDuration, setVideoDuration] = useState(120)
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [isMuted, setIsMuted] = useState(false)
 
   // Adaptive Bitrate & Quality Switcher (Feature 1.1) - 240p to 4K (Image 1, Module 4 & 5)
   const [quality, setQuality] = useState<'Auto' | '4K' | '1080p' | '720p' | '480p' | '360p' | '240p'>('Auto')
@@ -495,16 +463,8 @@ export function WatchView({
   const [disputeGrounds, setDisputeGrounds] = useState<'original' | 'licensed' | 'fair_use' | 'public_domain'>('fair_use')
   const [disputeExplanation, setDisputeExplanation] = useState('')
 
-  // Live Chat Moderation Tools (Image 1, Module 7)
-  const [slowModeSeconds, setSlowModeSeconds] = useState<number>(3)
-  const [subscriberOnlyChat, setSubscriberOnlyChat] = useState<boolean>(false)
-
   // Closed Captions & Auto-Subtitles (Feature 1.3)
   const [activeSubtitleLang, setActiveSubtitleLang] = useState<'off' | 'en' | 'bn' | 'es'>('en')
-
-  // Hover Storyboard Scrub Preview on Seekbar (Feature 1.4)
-  const [scrubPreviewTime, setScrubPreviewTime] = useState<number | null>(null)
-  const [scrubPositionX, setScrubPositionX] = useState<number>(0)
 
   // Global Video CDN & Stats for Nerds (Feature 2.3)
   const [showStatsForNerds, setShowStatsForNerds] = useState(false)
@@ -586,7 +546,6 @@ export function WatchView({
   const [isLiveModalOpen, setIsLiveModalOpen] = useState(false)
   const [liveStreamTitle, setLiveStreamTitle] = useState('')
   const [liveIngestType, setLiveIngestType] = useState<'camera' | 'rtmp'>('camera')
-  const [isBroadcasting, setIsBroadcasting] = useState(false)
   const [liveMessages, setLiveMessages] = useState<{ id: string; user: string; text: string; isSuper?: boolean; amount?: string }[]>([
     { id: '1', user: 'TechExplorer', text: 'Stream quality is looking crystal clear! 🚀' },
     { id: '2', user: 'CodeMaster', text: 'Welcome everyone to the live broadcast! 🎉' },
@@ -610,22 +569,11 @@ export function WatchView({
   const [uploadTargetSlug, setUploadTargetSlug] = useState('')
   const [videoTitle, setVideoTitle] = useState('')
   const [videoDescription, setVideoDescription] = useState('')
-  const [videoCategory, setVideoCategory] = useState('Tech & Gadgets')
-  const [videoTags, setVideoTags] = useState('')
   const [videoVisibility, setVideoVisibility] = useState<'public' | 'unlisted' | 'private'>('public')
-  const [isScheduled, setIsScheduled] = useState(false)
-  const [scheduledDate, setScheduledDate] = useState('')
   const [selectedVideoFile, setSelectedVideoFile] = useState<File | null>(null)
-  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [chunkUploadProgress, setChunkUploadProgress] = useState(0)
   const [isUploadPaused, setIsUploadPaused] = useState(false)
-  const [moderationChecks, setModerationChecks] = useState({
-    nsfwSafe: true,
-    copyrightPassed: true,
-    audioFingerprintClean: true,
-    hlsTranscoded: false,
-  })
   const [uploadingVideo, setUploadingVideo] = useState(false)
   const [uploadError, setUploadError] = useState('')
 
@@ -932,8 +880,8 @@ export function WatchView({
     }
 
     // Channel filter
-    if (selectedPageSlug) {
-      result = result.filter(p => p.community.slug === selectedPageSlug)
+    if (selectedChannelSlug) {
+      result = result.filter(p => p.community.slug === selectedChannelSlug)
     }
 
     // Search query with typo-tolerance
@@ -949,7 +897,7 @@ export function WatchView({
     }
 
     return result
-  }, [posts, selectedCategory, selectedPageSlug, searchQuery])
+  }, [posts, selectedCategory, selectedChannelSlug, searchQuery])
 
   // Autocomplete suggestions (Feature 3.1)
   const searchSuggestions = useMemo(() => {
@@ -1048,8 +996,6 @@ export function WatchView({
       await new Promise(r => setTimeout(r, 400))
       setChunkUploadProgress(pct)
     }
-
-    setModerationChecks(prev => ({ ...prev, hlsTranscoded: true }))
 
     try {
       const targetComm = pages.find(p => p.slug === uploadTargetSlug)
@@ -1362,9 +1308,6 @@ export function WatchView({
                 autoPlay
                 className="yt-video-screen"
                 onTimeUpdate={e => setVideoCurrentTime(e.currentTarget.currentTime)}
-                onLoadedMetadata={e => setVideoDuration(e.currentTarget.duration || 120)}
-                onPlay={() => setIsPlaying(true)}
-                onPause={() => setIsPlaying(false)}
               />
 
               {/* Real-time WebVTT Closed Captions Overlay (Feature 1.3) */}
@@ -3320,7 +3263,6 @@ export function WatchView({
                     setIsDragging(false)
                     if (e.dataTransfer.files[0]) {
                       setSelectedVideoFile(e.dataTransfer.files[0])
-                      setVideoPreviewUrl(URL.createObjectURL(e.dataTransfer.files[0]))
                     }
                   }}
                   onClick={() => videoInputRef.current?.click()}
@@ -3336,7 +3278,6 @@ export function WatchView({
                     onChange={e => {
                       if (e.target.files?.[0]) {
                         setSelectedVideoFile(e.target.files[0])
-                        setVideoPreviewUrl(URL.createObjectURL(e.target.files[0]))
                       }
                     }}
                   />
@@ -3586,7 +3527,6 @@ export function WatchView({
                 onClick={() => {
                   setIsLiveModalOpen(false)
                   setActiveTab('live')
-                  setIsBroadcasting(true)
                   setNotice('You are now LIVE on Gather Watch! 🔴')
                   setTimeout(() => setNotice(''), 3000)
                 }}
@@ -3839,6 +3779,16 @@ export function WatchView({
                 <option value="News">News</option>
               </select>
             </div>
+            <div className="yt-form-group">
+              <label>Channel Description</label>
+              <textarea
+                placeholder="Tell viewers what your channel is about..."
+                value={pageDescription}
+                onChange={e => setPageDescription(e.target.value)}
+                className="yt-form-input"
+                rows={3}
+              />
+            </div>
             <div className="yt-modal-footer">
               <button type="button" className="yt-btn-secondary" onClick={() => setIsOpenPageModal(false)}>
                 Cancel
@@ -3863,6 +3813,7 @@ export function WatchView({
                     setIsOpenPageModal(false)
                     setPageName('')
                     setPageSlug('')
+                    setPageDescription('')
                     setNotice('Channel created successfully! You can now upload videos.')
                     setTimeout(() => setNotice(''), 3000)
                     fetchAllData()

@@ -817,3 +817,24 @@ These entries summarize prior work and requests gathered before this maintenance
   - Backend recommendation assertion test passed with 100% accuracy.
   - TypeScript validation (`npx tsc --noEmit`): 0 errors.
   - Production build (`npm run build`): 0 errors.
+
+---
+
+### Dead / Garbage Code Cleanup & Latency/Security Optimization
+- **Problem Statement:** Remove all obsolete scratch/test scripts, dead imports, unreferenced states causing memory leaks/re-renders, unused props, and disconnected error states across backend and frontend to eliminate latency, security risks, memory leaks, and server load.
+- **Backend Cleaned:**
+  - Removed dead scratch/test scripts: `backend/mock_smtp.py` and `backend/test_search.py`.
+  - Removed unused SQLAlchemy models and unreferenced imports across `backend/app/models/settings.py`, `backend/app/routers/auth.py`, `backend/app/routers/e2ee.py`, `backend/app/routers/feed.py`, `backend/app/routers/settings.py`, `backend/app/routers/shop.py`, and `backend/app/schemas/group.py`.
+  - Python AST syntax and import validation passed with zero unused imports.
+- **Frontend Cleaned:**
+  - `StoreCatalogShareModal.tsx`: Fixed unused `token` prop.
+  - `CourierTrackingModal.tsx`: Removed unused `isCancelled` flag.
+  - `ProfileView.tsx`: Removed dead `targetRequestId` state and unused setters.
+  - `NewsFeed.tsx`: Removed dead `recommendedCommunities` useMemo computation running on every render; connected `onOpenSettings` into sidebar.
+  - `ShopView.tsx`: Removed unused `ApiMerchantAnalytics` import, dead `isLoadingProducts`, `selectedWarehouse`, and `notice` states. Replaced disconnected `setNotice` with active `apiKeyCopied` state.
+  - `ChatHome.tsx`: Removed dead E2EE helper imports (`QueuedMessage`, `encryptE2EEMessage`, `decryptE2EEMessage`, `getSharedChannelSecret`), disconnected `chatError` state (redirecting 21 error calls to active toast `setError`), unused `isE2EEActive` state, dead group header photo states, and unreferenced functions/states.
+  - `WatchView.tsx`: Removed memory-leaking un-revoked `videoPreviewUrl` (`URL.createObjectURL`), unused states (`videoCategory`, `videoTags`, `isScheduled`, `scheduledDate`, `moderationChecks`, `isBroadcasting`), and wired the missing `pageDescription` field in the Create Channel modal.
+- **Verification:**
+  - Strict TypeScript check (`npx tsc --noEmit --noUnusedLocals --noUnusedParameters`): **0 errors**.
+  - Production build (`npm run build`): **0 errors**.
+

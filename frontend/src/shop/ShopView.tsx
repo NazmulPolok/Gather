@@ -7,7 +7,6 @@ import {
   type ApiProduct,
   type ApiOrder,
   type ApiMerchantOrder,
-  type ApiMerchantAnalytics,
 } from '../api/client'
 import { InvoiceModal } from './InvoiceModal'
 import { CourierTrackingModal } from './CourierTrackingModal'
@@ -499,6 +498,7 @@ export function ShopView({
 
   // User Shop state
   const [userShop, setUserShop] = useState<UserShop | null>(userShopProp || null)
+  const [apiKeyCopied, setApiKeyCopied] = useState(false)
 
   // STRICT OWNERSHIP VERIFICATION:
   // A user can ONLY manage/edit a shop if their user.id matches the shop's ownerId
@@ -509,7 +509,6 @@ export function ShopView({
 
   // Products from backend
   const [products, setProducts] = useState<Product[]>([])
-  const [isLoadingProducts, setIsLoadingProducts] = useState(false)
 
   // Open Shop Modal states
   const [isOpenShopModal, setIsOpenShopModal] = useState(false)
@@ -684,14 +683,10 @@ export function ShopView({
     return (localStorage.getItem('gather_merchant_saas_plan') as any) || 'growth'
   })
 
-  // Multi-Warehouse Inventory Filter
-  const [selectedWarehouse, setSelectedWarehouse] = useState<'all' | 'hub-main' | 'depot-regional'>('all')
-
   // Shopper Checkout Coupon Promo Code State
   const [couponInput, setCouponInput] = useState('')
   const [appliedCoupon, setAppliedCoupon] = useState<CouponItem | null>(null)
   const [couponError, setCouponError] = useState('')
-  const [notice, setNotice] = useState<string | null>(null)
 
   // Memoized apps list with installation status
   const merchantAppsList: MerchantApp[] = useMemo(() => [
@@ -771,7 +766,6 @@ export function ShopView({
 
   // Fetch products from backend
   const fetchProducts = async () => {
-    setIsLoadingProducts(true)
     try {
       const data = await api.getProducts()
       if (data && data.length > 0) {
@@ -797,8 +791,6 @@ export function ShopView({
       }
     } catch {
       setProducts([])
-    } finally {
-      setIsLoadingProducts(false)
     }
   }
 
@@ -3139,10 +3131,11 @@ export function ShopView({
                     className="button button-secondary"
                     onClick={() => {
                       navigator.clipboard.writeText('sk_live_gat_9824192847192837491')
-                      setNotice('API Key copied to clipboard!')
+                      setApiKeyCopied(true)
+                      setTimeout(() => setApiKeyCopied(false), 2000)
                     }}
                   >
-                    Copy Key
+                    {apiKeyCopied ? 'Copied!' : 'Copy Key'}
                   </button>
                 </div>
               </div>

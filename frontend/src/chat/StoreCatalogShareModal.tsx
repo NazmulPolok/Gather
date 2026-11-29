@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react'
 import { api, type ApiProduct } from '../api/client'
 
 interface StoreCatalogShareModalProps {
-  token: string
+  token?: string
   onSelectProduct: (product: ApiProduct) => void
   onClose: () => void
 }
 
 export function StoreCatalogShareModal({
-  token,
   onSelectProduct,
   onClose,
 }: StoreCatalogShareModalProps) {
