@@ -25,6 +25,182 @@ import { StoreCatalogShareModal } from './StoreCatalogShareModal'
 import { OfflineQueueManager, type QueuedMessage } from './offlineQueue'
 import { getOrCreateDeviceKeys, encryptE2EEMessage, decryptE2EEMessage, getSharedChannelSecret } from './crypto'
 
+// Professional Meta / Facebook Messenger-style SVG Vector Icons
+const ChatIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </svg>
+)
+const StarIcon = ({ filled = false, className = 'w-3.5 h-3.5' }: { filled?: boolean; className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+  </svg>
+)
+const BellIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+  </svg>
+)
+const BellOffIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    <path d="M18.63 13A17.89 17.89 0 0 1 18 8" />
+    <path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14" />
+    <path d="M18 8a6 6 0 0 0-9.33-5" />
+    <line x1="1" y1="1" x2="23" y2="23" />
+  </svg>
+)
+const TimerIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <polyline points="12 6 12 12 16 14" />
+  </svg>
+)
+const AnonAvatarIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
+    <line x1="4" y1="8" x2="20" y2="8" strokeDasharray="2 2" />
+  </svg>
+)
+const CameraIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+    <circle cx="12" cy="13" r="4" />
+  </svg>
+)
+const PencilIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+  </svg>
+)
+const LockIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+)
+const BackupIcon = ({ className = 'w-3.5 h-3.5', size }: { className?: string; size?: number }) => (
+  <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="7 10 12 15 17 10" />
+    <line x1="12" y1="15" x2="12" y2="3" />
+  </svg>
+)
+const FolderIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+  </svg>
+)
+const UsersIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </svg>
+)
+const PinIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="12" y1="17" x2="12" y2="22" />
+    <path d="M5 17h14v-2l-2-2V6a3 3 0 0 0-3-3h-4a3 3 0 0 0-3 3v7l-2 2v2z" />
+  </svg>
+)
+const PaperclipIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+  </svg>
+)
+const DocumentIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+    <line x1="16" y1="13" x2="8" y2="13" />
+    <line x1="16" y1="17" x2="8" y2="17" />
+  </svg>
+)
+const MapPinIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+    <circle cx="12" cy="10" r="3" />
+  </svg>
+)
+const ShoppingBagIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+    <line x1="3" y1="6" x2="21" y2="6" />
+    <path d="M16 10a4 4 0 0 1-8 0" />
+  </svg>
+)
+const MicIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+    <line x1="12" y1="19" x2="12" y2="23" />
+    <line x1="8" y1="23" x2="16" y2="23" />
+  </svg>
+)
+const SmileIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+    <line x1="9" y1="9" x2="9.01" y2="9" />
+    <line x1="15" y1="9" x2="15.01" y2="9" />
+  </svg>
+)
+const SendIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="22" y1="2" x2="11" y2="13" />
+    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+  </svg>
+)
+const TrashIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="3 6 5 6 21 6" />
+    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+  </svg>
+)
+const CloseIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </svg>
+)
+const CheckIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+)
+const ReplyIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="9 14 4 9 9 4" />
+    <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+  </svg>
+)
+const ForwardIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="15 14 20 9 15 4" />
+    <path d="M4 20v-7a4 4 0 0 1 4-4h12" />
+  </svg>
+)
+const SwitchIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="16 3 21 3 21 8" />
+    <line x1="4" y1="20" x2="21" y2="3" />
+    <polyline points="21 16 21 21 16 21" />
+    <line x1="15" y1="15" x2="21" y2="21" />
+    <line x1="4" y1="4" x2="9" y2="9" />
+  </svg>
+)
+const ArrowUpRightIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="7" y1="17" x2="17" y2="7" />
+    <polyline points="7 7 17 7 17 17" />
+  </svg>
+)
+
 function formatChatDateDivider(dateStr: string): string {
   const d = new Date(dateStr)
   if (isNaN(d.getTime())) return ''
@@ -122,6 +298,20 @@ export function ChatHome({
       return new Set()
     }
   })
+
+  // Confirmed Profile Friends & Search
+  const [confirmedFriends, setConfirmedFriends] = useState<AuthUser[]>([])
+  const [chatSearchQuery, setChatSearchQuery] = useState('')
+
+  useEffect(() => {
+    let live = true
+    api.getFriendsList(token)
+      .then(list => {
+        if (live) setConfirmedFriends(list)
+      })
+      .catch(() => {})
+    return () => { live = false }
+  }, [token])
 
   // Modals & Active actions
   const [activeCall, setActiveCall] = useState<{ callType: 'audio' | 'video'; peerUser?: any; isIncoming?: boolean; callId?: string } | null>(null)
@@ -1230,6 +1420,53 @@ export function ChatHome({
     return true
   })
 
+  async function handleStartDirectWithFriend(friend: AuthUser) {
+    const existing = groups.find(g =>
+      g.group_type === 'direct' && g.name.includes(friend.username)
+    )
+    if (existing) {
+      setActiveGroup(existing)
+      setShowMembers(false)
+      setMobileSidebarOpen(false)
+      setChatSearchQuery('')
+      return
+    }
+
+    setBusy(true)
+    try {
+      const newGroup = await api.createGroup(
+        token,
+        `${friend.first_name} & ${user.first_name} (@${friend.username})`,
+        'open'
+      )
+      setGroups(curr => [newGroup, ...curr])
+      setActiveGroup(newGroup)
+      setShowMembers(false)
+      setMobileSidebarOpen(false)
+      setChatSearchQuery('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start direct chat')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const matchingFriends = chatSearchQuery.trim()
+    ? confirmedFriends.filter(f => {
+        const q = chatSearchQuery.toLowerCase().trim()
+        const full = `${f.first_name} ${f.last_name}`.toLowerCase()
+        const nick = (f.nickname || '').toLowerCase()
+        const uname = f.username.toLowerCase()
+        return full.includes(q) || nick.includes(q) || uname.includes(q)
+      })
+    : []
+
+  const searchFilteredGroups = filteredGroups.filter(g => {
+    if (!chatSearchQuery.trim()) return true
+    const q = chatSearchQuery.toLowerCase().trim()
+    return g.name.toLowerCase().includes(q)
+  })
+
   const pendingCount = members.filter(member => member.status === 'pending').length
   const currentMember = activeGroup ? members.find(m => m.user_id === user.id) : null
   const activeNickname = currentMember?.nickname
@@ -1301,8 +1538,12 @@ export function ChatHome({
               type="button"
               onClick={() => setInboxTab('favorites')}
               className={`comm-subtab-btn ${inboxTab === 'favorites' ? 'active' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-              ★ Starred
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+              <span>Starred</span>
             </button>
             <button
               type="button"
@@ -1318,6 +1559,41 @@ export function ChatHome({
             >
               Requests
             </button>
+          </div>
+
+          {/* Search friends & chats */}
+          <div className="comm-search-box-wrap" style={{ padding: '8px 4px 2px' }}>
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <svg style={{ position: 'absolute', left: '10px', width: '14px', height: '14px', color: '#94a3b8' }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Search friends & chats..."
+                value={chatSearchQuery}
+                onChange={e => setChatSearchQuery(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '7px 28px 7px 32px',
+                  borderRadius: '16px',
+                  border: '1px solid var(--border-color, #e2e8f0)',
+                  background: 'var(--surface-subtle, #f8fafc)',
+                  fontSize: '12px',
+                  color: 'var(--text-color, #1e293b)',
+                  outline: 'none',
+                }}
+              />
+              {chatSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setChatSearchQuery('')}
+                  style={{ position: 'absolute', right: '8px', background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                  aria-label="Clear search"
+                >
+                  <CloseIcon className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -1378,12 +1654,69 @@ export function ChatHome({
 
         {/* Scrollable list of chats */}
         <div className="flex-1 overflow-y-auto px-1 space-y-1">
+          {/* Confirmed Friends Search Results */}
+          {chatSearchQuery.trim() && matchingFriends.length > 0 && (
+            <div style={{ marginBottom: '10px', padding: '4px' }}>
+              <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', marginBottom: '6px', paddingLeft: '4px' }}>
+                Friends ({matchingFriends.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                {matchingFriends.map(f => {
+                  const fName = f.nickname || `${f.first_name} ${f.last_name}`.trim() || f.username
+                  const isOnline = onlineUserIds.has(f.id)
+                  return (
+                    <div
+                      key={f.id}
+                      onClick={() => handleStartDirectWithFriend(f)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '6px 8px',
+                        borderRadius: '10px',
+                        cursor: 'pointer',
+                        background: 'var(--surface-bg, #ffffff)',
+                        border: '1px solid var(--border-color, #e2e8f0)',
+                      }}
+                      className="hover:bg-blue-50 dark:hover:bg-slate-800 transition"
+                      title={`Start direct chat with ${fName}`}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                        <div style={{ position: 'relative' }}>
+                          <UserAvatar avatarUrl={f.avatar_url} fallback={fName} size={32} />
+                          {isOnline && (
+                            <span style={{ position: 'absolute', bottom: 0, right: 0, width: '8px', height: '8px', background: '#22c55e', borderRadius: '50%', border: '1.5px solid white' }} />
+                          )}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <strong style={{ display: 'block', fontSize: '12.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {fName}
+                          </strong>
+                          <span style={{ fontSize: '11px', color: '#64748b' }}>@{f.username}</span>
+                        </div>
+                      </div>
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: '#2563eb', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        Chat <ChatIcon className="w-3 h-3 text-blue-600" />
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {chatSearchQuery.trim() && matchingFriends.length > 0 && searchFilteredGroups.length > 0 && (
+            <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b', margin: '8px 0 4px', paddingLeft: '4px' }}>
+              Conversations
+            </div>
+          )}
+
           {loadingGroups ? (
             <div className="sidebar-loading">
               <span className="spinner" /> Loading chats…
             </div>
-          ) : filteredGroups.length ? (
-            filteredGroups.map(group => {
+          ) : searchFilteredGroups.length ? (
+            searchFilteredGroups.map(group => {
               const isActive = activeGroup?.id === group.id
               const isStarred = starredGroupIds.has(group.id)
               const isMuted = group.is_muted_by?.includes(user.id)
@@ -1406,7 +1739,7 @@ export function ChatHome({
                   <div className="group-nav-copy">
                     <div className="flex items-center justify-between gap-1">
                       <strong className="truncate">{group.name}</strong>
-                      {isStarred && <span className="text-[10px] text-amber-500">★</span>}
+                      {isStarred && <StarIcon filled className="w-3 h-3 text-amber-500 shrink-0" />}
                     </div>
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                       <span
@@ -1422,9 +1755,9 @@ export function ChatHome({
                       >
                         {group.group_type || 'Group'}
                       </span>
-                      {isMuted && <span title="Muted">🔕</span>}
+                      {isMuted && <span title="Muted"><BellOffIcon className="w-3 h-3 text-slate-400 inline-block" /></span>}
                       {group.disappearing_timer ? (
-                        <span title="Disappearing messages enabled">⏳</span>
+                        <span title="Disappearing messages enabled"><TimerIcon className="w-3 h-3 text-amber-500 inline-block" /></span>
                       ) : null}
                     </div>
                   </div>
@@ -1437,7 +1770,11 @@ export function ChatHome({
               )
             })
           ) : (
-            <div className="no-groups">No chats found in this tab.</div>
+            <div className="no-groups">
+              {chatSearchQuery.trim()
+                ? (matchingFriends.length === 0 ? `No friends or chats found matching "${chatSearchQuery}".` : '')
+                : 'No chats found in this tab.'}
+            </div>
           )}
         </div>
 
@@ -1453,9 +1790,9 @@ export function ChatHome({
                 : 'Currently texting as yourself. Click to switch to Anonymous.'
             }
           >
-            <span className={`avatar ${sendAsAnonymous ? 'avatar-anon' : ''}`}>
+            <span className={`avatar ${sendAsAnonymous ? 'avatar-anon flex items-center justify-center' : ''}`}>
               {sendAsAnonymous ? (
-                '🎭'
+                <AnonAvatarIcon className="w-5 h-5 text-indigo-500" />
               ) : (
                 <UserAvatar
                   avatarUrl={user.avatar_url}
@@ -1501,7 +1838,7 @@ export function ChatHome({
         )}
         {notice && (
           <div className="toast toast-success" role="status">
-            <span>✓</span>
+            <CheckIcon className="w-4 h-4 text-emerald-500 inline-block" />
             {notice}
             <button onClick={() => setNotice('')} aria-label="Dismiss">
               ×
@@ -1548,7 +1885,7 @@ export function ChatHome({
                       aria-label="Change group photo"
                       disabled={savingGroupPhoto}
                     >
-                      {savingGroupPhoto ? '…' : '📷'}
+                      {savingGroupPhoto ? '…' : <CameraIcon className="w-4 h-4" />}
                     </button>
                   </>
                 )}
@@ -1601,7 +1938,7 @@ export function ChatHome({
                         title="Change group name"
                         aria-label="Change group name"
                       >
-                        ✎
+                        <PencilIcon className="w-3.5 h-3.5" />
                       </button>
                     )}
                     {groups.length > 1 && (
@@ -1611,7 +1948,7 @@ export function ChatHome({
                         onClick={() => setShowGroupSwitcher(true)}
                         title="Switch to another group"
                       >
-                        ⇄ Switch ▾
+                        <span className="inline-flex items-center gap-1"><SwitchIcon className="w-3 h-3" /> Switch ▾</span>
                       </button>
                     )}
                   </div>
@@ -1682,7 +2019,7 @@ export function ChatHome({
                   onClick={() => setShowSafetyModal(true)}
                   title="End-to-End Encrypted. Click to verify 60-digit safety number."
                 >
-                  <span className="text-emerald-500 font-bold">🔒</span>
+                  <LockIcon className="w-3.5 h-3.5 text-emerald-500" />
                   <span className="hidden sm:inline text-xs font-semibold text-emerald-600">E2EE</span>
                 </button>
 
@@ -1697,7 +2034,7 @@ export function ChatHome({
                       : 'Set disappearing messages timer'
                   }
                 >
-                  <span>⏳</span>
+                  <TimerIcon className="w-3.5 h-3.5 text-amber-500" />
                   {activeGroup.disappearing_timer ? (
                     <span className="text-[10px] font-bold text-amber-600">
                       {activeGroup.disappearing_timer >= 86400
@@ -1714,7 +2051,7 @@ export function ChatHome({
                   onClick={() => setShowBackupModal(true)}
                   title="Encrypted Chat Backup & Restore"
                 >
-                  <span>💾</span>
+                  <BackupIcon className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                 </button>
 
                 {/* Star / Favorite */}
@@ -1724,9 +2061,10 @@ export function ChatHome({
                   onClick={() => toggleStarChat(activeGroup.id)}
                   title={starredGroupIds.has(activeGroup.id) ? 'Remove from Starred' : 'Star this chat'}
                 >
-                  <span className={starredGroupIds.has(activeGroup.id) ? 'text-amber-500' : 'text-slate-400'}>
-                    ★
-                  </span>
+                  <StarIcon
+                    filled={starredGroupIds.has(activeGroup.id)}
+                    className={`w-3.5 h-3.5 ${starredGroupIds.has(activeGroup.id) ? 'text-amber-500' : 'text-slate-400'}`}
+                  />
                 </button>
 
                 {/* Mute */}
@@ -1736,7 +2074,11 @@ export function ChatHome({
                   onClick={() => toggleMuteGroup(activeGroup)}
                   title={activeGroup.is_muted_by?.includes(user.id) ? 'Unmute chat' : 'Mute chat'}
                 >
-                  <span>{activeGroup.is_muted_by?.includes(user.id) ? '🔔' : '🔕'}</span>
+                  {activeGroup.is_muted_by?.includes(user.id) ? (
+                    <BellIcon className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                  ) : (
+                    <BellOffIcon className="w-3.5 h-3.5 text-slate-400" />
+                  )}
                 </button>
 
                 {/* Archive */}
@@ -1746,7 +2088,7 @@ export function ChatHome({
                   onClick={() => toggleArchiveGroup(activeGroup)}
                   title={activeGroup.is_archived_by?.includes(user.id) ? 'Unarchive chat' : 'Archive chat'}
                 >
-                  <span>📁</span>
+                  <FolderIcon className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
                 </button>
 
                 {/* Members panel toggle */}
@@ -1754,7 +2096,7 @@ export function ChatHome({
                   className={`outline-button ${showMembers ? 'pressed' : ''}`}
                   onClick={() => setShowMembers(v => !v)}
                 >
-                  <span>♙</span> Members
+                  <span className="inline-flex items-center gap-1.5"><UsersIcon className="w-3.5 h-3.5" /> Members</span>
                   {pendingCount > 0 && <b className="pending-badge">{pendingCount}</b>}
                 </button>
               </div>
@@ -1763,7 +2105,7 @@ export function ChatHome({
             {/* PINNED MESSAGE BANNER */}
             {pinnedMessage && (
               <div className="comm-pinned-banner">
-                <span className="comm-pinned-icon">📌</span>
+                <span className="comm-pinned-icon"><PinIcon className="w-3.5 h-3.5 text-blue-600" /></span>
                 <span className="comm-pinned-text">
                   <strong>{pinnedMessage.sender_name}:</strong> {pinnedMessage.body || '[Media attachment]'}
                 </span>
@@ -1800,7 +2142,9 @@ export function ChatHome({
               ) : (
                 <>
                   <div className="conversation-intro">
-                    <div className="intro-mark">🔒</div>
+                    <div className="intro-mark">
+                      <LockIcon className="w-8 h-8 text-emerald-500 inline-block" />
+                    </div>
                     <h2>You’re in {activeGroup.name}</h2>
                     <p>
                       Messages and calls are end-to-end encrypted. No one outside of this chat, not even
@@ -1889,8 +2233,9 @@ export function ChatHome({
                       onClick={() => setReplyingToMessage(null)}
                       className="comm-reply-dismiss-btn"
                       title="Cancel reply"
+                      aria-label="Cancel reply"
                     >
-                      ✕
+                      <CloseIcon className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 )}
@@ -1904,8 +2249,9 @@ export function ChatHome({
                       className="composer-preview-clear"
                       onClick={clearAttachedImage}
                       title="Remove attachment"
+                      aria-label="Remove attachment"
                     >
-                      ✕
+                      <CloseIcon className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 )}
@@ -1974,7 +2320,7 @@ export function ChatHome({
                           title="Attach files, media, product, or location"
                           aria-label="Attachments"
                         >
-                          📎
+                          <PaperclipIcon className="w-4 h-4 text-slate-500" />
                         </button>
 
                         {/* Attachment popup dropdown */}
@@ -1988,7 +2334,7 @@ export function ChatHome({
                               }}
                               className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition text-left"
                             >
-                              <span>📷</span> Photo / Video
+                              <CameraIcon className="w-4 h-4 text-blue-500 shrink-0" /> Photo / Video
                             </button>
                             <button
                               type="button"
@@ -1998,14 +2344,14 @@ export function ChatHome({
                               }}
                               className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition text-left"
                             >
-                              <span>📄</span> Document / File
+                              <DocumentIcon className="w-4 h-4 text-amber-500 shrink-0" /> Document / File
                             </button>
                             <button
                               type="button"
                               onClick={handleShareLocation}
                               className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition text-left"
                             >
-                              <span>📍</span> Share Location
+                              <MapPinIcon className="w-4 h-4 text-rose-500 shrink-0" /> Share Location
                             </button>
                             <button
                               type="button"
@@ -2015,7 +2361,7 @@ export function ChatHome({
                               }}
                               className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded-xl transition text-left"
                             >
-                              <span>🛍️</span> Share Product
+                              <ShoppingBagIcon className="w-4 h-4 text-emerald-500 shrink-0" /> Share Product
                             </button>
                           </div>
                         )}
@@ -2048,7 +2394,7 @@ export function ChatHome({
 
                       <span className="composer-hint">
                         {sendAsAnonymous
-                          ? '🎭 Posting as Anonymous · Identity hidden from members'
+                          ? 'Posting as Anonymous · Identity hidden from members'
                           : 'Enter to send · Shift + Enter for a new line'}
                       </span>
 
@@ -2060,7 +2406,7 @@ export function ChatHome({
                         title="Record voice message"
                         aria-label="Record voice message"
                       >
-                        🎙️
+                        <MicIcon className="w-4 h-4 text-slate-500" />
                       </button>
 
                       {/* Emoji button */}
@@ -2070,7 +2416,7 @@ export function ChatHome({
                         onClick={() => setShowEmojiPicker(v => !v)}
                         aria-label="Insert emoji"
                       >
-                        😊
+                        <SmileIcon className="w-4 h-4 text-slate-500" />
                       </button>
 
                       {showEmojiPicker && (
@@ -2097,7 +2443,7 @@ export function ChatHome({
                         aria-label="Send message"
                         disabled={busy || (!messageText.trim() && !attachedImage)}
                       >
-                        ↑
+                        <SendIcon className="w-4 h-4 inline-block" />
                       </button>
                     </div>
                   </>
@@ -2125,7 +2471,7 @@ export function ChatHome({
           <div className="quick-switcher-dialog" onClick={e => e.stopPropagation()}>
             <div className="quick-switcher-header">
               <h3>
-                <span>⇄</span> Switch Group
+                <span className="inline-flex items-center gap-1.5"><SwitchIcon className="w-4 h-4 text-blue-600" /> Switch Group</span>
               </h3>
               <button
                 type="button"
@@ -2133,7 +2479,7 @@ export function ChatHome({
                 onClick={() => setShowGroupSwitcher(false)}
                 aria-label="Close"
               >
-                ✕
+                <CloseIcon className="w-3.5 h-3.5" />
               </button>
             </div>
             <div className="quick-switcher-list">
@@ -2306,7 +2652,11 @@ export function ChatHome({
                 onClick={() => void handleDeleteMessage(messageToDelete)}
                 disabled={deletingMessage}
               >
-                {deletingMessage ? 'Deleting…' : '🗑 Delete for everyone'}
+                {deletingMessage ? 'Deleting…' : (
+                  <span className="inline-flex items-center gap-1.5">
+                    <TrashIcon className="w-4 h-4" /> Delete for everyone
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -2459,11 +2809,11 @@ function MessageBubble({
     >
       <div
         className={`message-avatar ${own ? 'my-message-avatar' : ''} ${
-          isAnon ? 'avatar-anon-bubble' : ''
+          isAnon ? 'avatar-anon-bubble flex items-center justify-center' : ''
         }`}
       >
         {isAnon ? (
-          '🎭'
+          <AnonAvatarIcon className="w-5 h-5 text-indigo-500" />
         ) : (
           <UserAvatar avatarUrl={message.sender_avatar_url} fallback={message.sender_name} />
         )}
@@ -2483,7 +2833,11 @@ function MessageBubble({
           </strong>
           <small>{isAnon ? '@anonymous' : !own ? `@${message.sender_username}` : ''}</small>
           {message.is_forwarded && <span className="anon-tag">Forwarded</span>}
-          {message.is_pinned && <span className="anon-tag text-blue-600">📌 Pinned</span>}
+          {message.is_pinned && (
+            <span className="anon-tag text-blue-600 inline-flex items-center gap-1">
+              <PinIcon className="w-3 h-3 text-blue-600" /> Pinned
+            </span>
+          )}
           {isAnon && <span className="anon-tag">Anonymous</span>}
           {isMentionedMe && (
             <span className="mentioned-badge" title="You were mentioned in this message">
@@ -2612,7 +2966,9 @@ function MessageBubble({
                   className="comm-file-card"
                   onClick={e => e.stopPropagation()}
                 >
-                  <span className="comm-file-icon">📄</span>
+                  <span className="comm-file-icon">
+                    <DocumentIcon className="w-5 h-5 text-blue-500" />
+                  </span>
                   <div className="comm-file-info">
                     <span className="comm-file-name">{message.file_name || 'Document'}</span>
                     <span className="comm-file-size">
@@ -2631,7 +2987,9 @@ function MessageBubble({
                   className="comm-location-card"
                   onClick={e => e.stopPropagation()}
                 >
-                  <span className="text-xl">📍</span>
+                  <span className="text-xl">
+                    <MapPinIcon className="w-5 h-5 text-rose-500" />
+                  </span>
                   <div className="flex flex-col">
                     <span className="font-bold text-xs">{message.location_name || 'Location'}</span>
                     <span className="text-[10px] underline opacity-80">Open in Google Maps</span>
@@ -2645,7 +3003,9 @@ function MessageBubble({
                   {productCardData.img ? (
                     <img src={productCardData.img} alt="" className="comm-product-img" />
                   ) : (
-                    <div className="comm-product-img flex items-center justify-center text-xl">🛍️</div>
+                    <div className="comm-product-img flex items-center justify-center text-xl">
+                      <ShoppingBagIcon className="w-6 h-6 text-emerald-600" />
+                    </div>
                   )}
                   <div className="comm-product-info">
                     <span className="comm-product-title">{productCardData.name}</span>
@@ -2665,7 +3025,9 @@ function MessageBubble({
               {own && (
                 <span className="comm-tick" title={seenText}>
                   {status === 'sending' ? (
-                    <span className="text-[10px] opacity-70">🕒</span>
+                    <span className="text-[10px] opacity-70 inline-flex items-center">
+                      <TimerIcon className="w-3 h-3 text-slate-400" />
+                    </span>
                   ) : status === 'read' || status === 'seen' ? (
                     /* Double blue check */
                     <svg className="w-3.5 h-3.5 comm-tick-blue" viewBox="0 0 16 16" fill="currentColor">
@@ -2693,46 +3055,49 @@ function MessageBubble({
               {onReply && (
                 <button
                   type="button"
-                  className="msg-action-btn"
+                  className="msg-action-btn flex items-center justify-center"
                   onClick={e => {
                     e.stopPropagation()
                     onReply()
                   }}
                   title="Reply to message"
+                  aria-label="Reply"
                 >
-                  ↩
+                  <ReplyIcon className="w-3.5 h-3.5" />
                 </button>
               )}
               {onForward && (
                 <button
                   type="button"
-                  className="msg-action-btn"
+                  className="msg-action-btn flex items-center justify-center"
                   onClick={e => {
                     e.stopPropagation()
                     onForward()
                   }}
                   title="Forward message"
+                  aria-label="Forward"
                 >
-                  ↪
+                  <ForwardIcon className="w-3.5 h-3.5" />
                 </button>
               )}
               {onPin && (
                 <button
                   type="button"
-                  className="msg-action-btn"
+                  className="msg-action-btn flex items-center justify-center"
                   onClick={e => {
                     e.stopPropagation()
                     onPin()
                   }}
                   title={message.is_pinned ? 'Unpin message' : 'Pin message'}
+                  aria-label="Pin"
                 >
-                  📌
+                  <PinIcon className="w-3.5 h-3.5" />
                 </button>
               )}
               {canEdit && (
                 <button
                   type="button"
-                  className="msg-action-btn msg-edit-action-btn"
+                  className="msg-action-btn msg-edit-action-btn flex items-center justify-center"
                   onClick={e => {
                     e.stopPropagation()
                     setIsEditing(true)
@@ -2740,21 +3105,23 @@ function MessageBubble({
                     setEditError('')
                   }}
                   title="Edit message (within 15 min)"
+                  aria-label="Edit"
                 >
-                  ✎
+                  <PencilIcon className="w-3.5 h-3.5" />
                 </button>
               )}
               {canDelete && onDelete && message.id > 0 && (
                 <button
                   type="button"
-                  className="msg-action-btn msg-delete-action-btn"
+                  className="msg-action-btn msg-delete-action-btn flex items-center justify-center"
                   onClick={e => {
                     e.stopPropagation()
                     onDelete(message)
                   }}
                   title="Delete message for everyone"
+                  aria-label="Delete"
                 >
-                  🗑
+                  <TrashIcon className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
@@ -2939,7 +3306,8 @@ function MemberPanel({
                         onClick={() => void handleSavePanelPhoto()}
                         disabled={photoBusy}
                       >
-                        💾 {photoBusy ? 'Saving…' : 'Save'}
+                        <BackupIcon size={14} className="icon-mr" />
+                        <span>{photoBusy ? 'Saving…' : 'Save'}</span>
                       </button>
                       <button
                         type="button"
@@ -2964,7 +3332,9 @@ function MemberPanel({
                         onClick={() => panelFileInputRef.current?.click()}
                         disabled={photoBusy}
                       >
-                        📷 Choose photo from PC
+                        <span className="inline-flex items-center gap-1.5">
+                          <CameraIcon className="w-4 h-4" /> Choose photo from PC
+                        </span>
                       </button>
                       {group.avatar_url && onRemovePhoto && (
                         <button
@@ -3170,10 +3540,10 @@ function MemberPanel({
                       onChange={e => onUpdateRole(member, e.target.value as Member['role'])}
                       title="Assign group role"
                     >
-                      <option value="admin">🛡️ Admin</option>
-                      <option value="moderator">⚔️ Moderator</option>
-                      <option value="contributor">⭐ Contributor</option>
-                      <option value="member">👤 Member</option>
+                      <option value="admin">Admin</option>
+                      <option value="moderator">Moderator</option>
+                      <option value="contributor">Contributor</option>
+                      <option value="member">Member</option>
                     </select>
                   )}
                   <button
@@ -3182,7 +3552,9 @@ function MemberPanel({
                     onClick={() => startEditNickname(member)}
                     title={hasNickname ? 'Change nickname' : 'Set nickname'}
                   >
-                    ✎ {hasNickname ? 'Change Nick' : 'Set Nick'}
+                    <span className="inline-flex items-center gap-1">
+                      <PencilIcon className="w-3 h-3" /> {hasNickname ? 'Change Nick' : 'Set Nick'}
+                    </span>
                   </button>
                   {isAdmin && member.user_id !== currentUserId && (
                     <button className="remove-member-button" onClick={() => onRemove(member)}>
@@ -3196,7 +3568,11 @@ function MemberPanel({
         })}
       </section>
       <div className="invite-note">
-        <span>ⓘ</span>
+        <svg className="w-4 h-4 text-blue-500 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" />
+          <line x1="12" y1="16" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12.01" y2="8" />
+        </svg>
         <p>
           Invite someone by sharing invite code <strong>{group.invite_code}</strong>. They can enter it from
           their Groups panel.
@@ -3262,14 +3638,18 @@ function WelcomePanel({
                   {unreadGroups[group.id] > 99 ? '99+' : unreadGroups[group.id]}
                 </span>
               ) : (
-                <span className="dashboard-card-arrow">↗</span>
+                <span className="dashboard-card-arrow">
+                  <ArrowUpRightIcon className="w-3.5 h-3.5" />
+                </span>
               )}
             </button>
           ))}
         </div>
       ) : (
         <div className="dashboard-empty">
-          <span className="empty-mark">🔒</span>
+          <span className="empty-mark">
+            <LockIcon className="w-8 h-8 text-slate-400" />
+          </span>
           <strong>No conversations yet</strong>
           <p>Start a direct message, create a group, or join with an invite code.</p>
         </div>

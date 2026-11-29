@@ -29,7 +29,12 @@ export function InvoiceModal({ order, shopName = 'Gather Store', onClose }: Invo
         {/* Top Action Bar */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 print:hidden">
           <div className="flex items-center gap-2">
-            <span className="text-xl">🧾</span>
+            <svg className="w-5 h-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+            </svg>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">Commercial Invoice</h3>
           </div>
           <div className="flex items-center gap-2">
@@ -38,14 +43,23 @@ export function InvoiceModal({ order, shopName = 'Gather Store', onClose }: Invo
               onClick={handlePrint}
               className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-semibold text-xs hover:bg-blue-100 transition flex items-center gap-1.5"
             >
-              <span>🖨️</span> Print / Save PDF
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+              Print / Save PDF
             </button>
             <button
               type="button"
               onClick={onClose}
               className="rounded-full p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              aria-label="Close"
             >
-              ✕
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
             </button>
           </div>
         </div>
@@ -170,7 +184,10 @@ export function InvoiceModal({ order, shopName = 'Gather Store', onClose }: Invo
             </div>
             <div className="text-right">
               <span className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1 justify-end">
-                <span>✓</span> Verified Merchant Transaction
+                <svg className="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+                Verified Merchant Transaction
               </span>
               <span className="text-[10px] text-slate-400">Thank you for shopping on Gather!</span>
             </div>

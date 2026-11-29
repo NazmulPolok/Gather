@@ -4,10 +4,100 @@ import {
   getMediaUrl,
   type AuthUser,
   type CommunitySummary,
+  type FriendRequestItem,
   type JoinRequestItem,
   type PostItem,
+  type UserSearchResult,
 } from '../api/client'
 import { UserAvatar } from '../components/UserAvatar'
+
+// Professional Meta / Facebook-style SVG Vector Icons
+const CheckIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+)
+const CloseIcon = ({ className = 'w-3.5 h-3.5', size }: { className?: string; size?: number }) => (
+  <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </svg>
+)
+const LockIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+)
+const GlobeIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <line x1="2" y1="12" x2="22" y2="12" />
+    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+  </svg>
+)
+const ClockIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <polyline points="12 6 12 12 16 14" />
+  </svg>
+)
+const MapPinIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+    <circle cx="12" cy="10" r="3" />
+  </svg>
+)
+const PlayIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polygon points="5 3 19 12 5 21 5 3" />
+  </svg>
+)
+const BarChartIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <line x1="18" y1="20" x2="18" y2="10" />
+    <line x1="12" y1="20" x2="12" y2="4" />
+    <line x1="6" y1="20" x2="6" y2="14" />
+  </svg>
+)
+const StarIcon = ({ className = 'w-3.5 h-3.5', filled = false }: { className?: string; filled?: boolean }) => (
+  <svg className={className} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+  </svg>
+)
+const TargetIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <circle cx="12" cy="12" r="6" />
+    <circle cx="12" cy="12" r="2" />
+  </svg>
+)
+const CalendarIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+    <line x1="16" y1="2" x2="16" y2="6" />
+    <line x1="8" y1="2" x2="8" y2="6" />
+    <line x1="3" y1="10" x2="21" y2="10" />
+  </svg>
+)
+const SparkleIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
+  </svg>
+)
+const SmartphoneIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+    <line x1="12" y1="18" x2="12.01" y2="18" />
+  </svg>
+)
+const AnonUserIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
+    <line x1="4" y1="8" x2="20" y2="8" strokeDasharray="2 2" />
+  </svg>
+)
 
 function formatRelativeTime(dateStr: string): string {
   try {
@@ -256,6 +346,106 @@ export function NewsFeed({
 
   // "People You May Know" Recommendations (Populated from live database users)
   const [friendRecommendations, setFriendRecommendations] = useState<FriendRecommendation[]>([])
+  const [incomingFriendRequests, setIncomingFriendRequests] = useState<FriendRequestItem[]>([])
+
+  // User Search & Add Friend State
+  const [userSearchQuery, setUserSearchQuery] = useState('')
+  const [userSearchResults, setUserSearchResults] = useState<UserSearchResult[]>([])
+  const [isSearchingUsers, setIsSearchingUsers] = useState(false)
+  const searchDebounceRef = useRef<number | null>(null)
+
+  // Search users effect with 250ms debounce
+  useEffect(() => {
+    const q = userSearchQuery.trim()
+    if (!q) {
+      setUserSearchResults([])
+      setIsSearchingUsers(false)
+      return
+    }
+
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current)
+    }
+
+    setIsSearchingUsers(true)
+    searchDebounceRef.current = window.setTimeout(async () => {
+      try {
+        const results = await api.searchUsers(token, q, 12)
+        setUserSearchResults(results)
+      } catch (err) {
+        console.warn('User search error:', err)
+      } finally {
+        setIsSearchingUsers(false)
+      }
+    }, 250)
+
+    return () => {
+      if (searchDebounceRef.current) {
+        clearTimeout(searchDebounceRef.current)
+      }
+    }
+  }, [userSearchQuery, token])
+
+  // Search friend actions
+  async function handleSendFriendRequestFromSearch(targetUserId: number) {
+    try {
+      await api.sendFriendRequest(token, targetUserId)
+      setUserSearchResults(curr =>
+        curr.map(u => (u.id === targetUserId ? { ...u, friend_status: 'pending_sent' } : u))
+      )
+      setFriendRecommendations(curr =>
+        curr.map(r => (r.id === String(targetUserId) ? { ...r, isAdded: true } : r))
+      )
+      setNotice('Friend request sent!')
+      setTimeout(() => setNotice(''), 3000)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send friend request')
+    }
+  }
+
+  async function handleCancelFriendRequestFromSearch(targetUserId: number) {
+    try {
+      await api.cancelFriendRequest(token, targetUserId)
+      setUserSearchResults(curr =>
+        curr.map(u => (u.id === targetUserId ? { ...u, friend_status: 'none' } : u))
+      )
+      setFriendRecommendations(curr =>
+        curr.map(r => (r.id === String(targetUserId) ? { ...r, isAdded: false } : r))
+      )
+      setNotice('Friend request cancelled.')
+      setTimeout(() => setNotice(''), 3000)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not cancel friend request')
+    }
+  }
+
+  async function handleAcceptFriendRequestFromSearch(targetUserId: number) {
+    try {
+      await api.acceptFriendRequest(token, targetUserId)
+      setUserSearchResults(curr =>
+        curr.map(u => (u.id === targetUserId ? { ...u, friend_status: 'friends' } : u))
+      )
+      setIncomingFriendRequests(curr => curr.filter(r => r.user_id !== targetUserId))
+      setNotice('Friend request accepted!')
+      setTimeout(() => setNotice(''), 3000)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not accept friend request')
+    }
+  }
+
+  async function handleDeclineFriendRequestFromSearch(targetUserId: number) {
+    try {
+      await api.declineFriendRequest(token, targetUserId)
+      setUserSearchResults(curr =>
+        curr.map(u => (u.id === targetUserId ? { ...u, friend_status: 'none' } : u))
+      )
+      setIncomingFriendRequests(curr => curr.filter(r => r.user_id !== targetUserId))
+      setNotice('Friend request declined.')
+      setTimeout(() => setNotice(''), 3000)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not decline friend request')
+    }
+  }
 
   // Comments state
   const [expandedComments, setExpandedComments] = useState<Record<number, boolean>>({})
@@ -287,10 +477,25 @@ export function NewsFeed({
         if (live) setError(err instanceof Error ? err.message : 'Could not load communities')
       })
 
-    // Fetch real registered users from the database
-    api.getUserRecommendations(token, 6)
-      .then(recUsers => {
-        if (!live) return
+    // Fetch real registered users from the database & friend request statuses
+    Promise.allSettled([
+      api.getUserRecommendations(token, 6),
+      api.getFriendRequests(token),
+    ]).then(([recResult, reqResult]) => {
+      if (!live) return
+
+      let outgoingTargetIds = new Set<string>()
+
+      if (reqResult.status === 'fulfilled') {
+        const allReqs = reqResult.value
+        setIncomingFriendRequests(allReqs.filter(r => r.direction === 'incoming' && r.status === 'pending'))
+        outgoingTargetIds = new Set(
+          allReqs.filter(r => r.direction === 'outgoing' && r.status === 'pending').map(r => `user-${r.user_id}`)
+        )
+      }
+
+      if (recResult.status === 'fulfilled') {
+        const recUsers = recResult.value
         const mapped: FriendRecommendation[] = recUsers
           .filter(u => !u.username.startsWith('test'))
           .map(u => ({
@@ -299,13 +504,13 @@ export function NewsFeed({
             name: u.nickname || `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username,
             avatarUrl: u.avatar_url || undefined,
             mutualCount: 1,
-            isAdded: false,
+            isAdded: outgoingTargetIds.has(`user-${u.id}`),
           }))
         setFriendRecommendations(mapped)
-      })
-      .catch(() => {
-        // Fallback gracefully if endpoint is unavailable
-      })
+      }
+    }).catch(() => {
+      // Fallback gracefully
+    })
 
     return () => { live = false }
   }, [token])
@@ -864,13 +1069,55 @@ export function NewsFeed({
     setTimeout(() => setNotice(''), 2500)
   }
 
-  // Add Friend Recommendation
-  function handleAddFriend(recId: string) {
-    setFriendRecommendations(prev =>
-      prev.map(f => (f.id === recId ? { ...f, isAdded: true } : f))
-    )
-    setNotice('Friend request sent! 🤝')
-    setTimeout(() => setNotice(''), 2500)
+  // Friend Request Actions
+  async function handleAddFriend(recId: string) {
+    const targetUserId = parseInt(recId.replace('user-', ''), 10)
+    try {
+      await api.sendFriendRequest(token, targetUserId)
+      setFriendRecommendations(prev =>
+        prev.map(f => (f.id === recId ? { ...f, isAdded: true } : f))
+      )
+      setNotice('Friend request sent! 🤝 The user has received your request.')
+      setTimeout(() => setNotice(''), 3000)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send friend request')
+    }
+  }
+
+  async function handleCancelFriendRequest(recId: string) {
+    const targetUserId = parseInt(recId.replace('user-', ''), 10)
+    try {
+      await api.cancelFriendRequest(token, targetUserId)
+      setFriendRecommendations(prev =>
+        prev.map(f => (f.id === recId ? { ...f, isAdded: false } : f))
+      )
+      setNotice('Friend request cancelled.')
+      setTimeout(() => setNotice(''), 2500)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not cancel friend request')
+    }
+  }
+
+  async function handleAcceptFriend(targetUserId: number) {
+    try {
+      await api.acceptFriendRequest(token, targetUserId)
+      setIncomingFriendRequests(prev => prev.filter(r => r.user_id !== targetUserId))
+      setNotice('Friend request accepted! You are now friends! 🤝')
+      setTimeout(() => setNotice(''), 3000)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not accept friend request')
+    }
+  }
+
+  async function handleDeclineFriend(targetUserId: number) {
+    try {
+      await api.declineFriendRequest(token, targetUserId)
+      setIncomingFriendRequests(prev => prev.filter(r => r.user_id !== targetUserId))
+      setNotice('Friend request declined.')
+      setTimeout(() => setNotice(''), 2500)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not decline friend request')
+    }
   }
 
   // Inline edit
@@ -981,7 +1228,7 @@ export function NewsFeed({
             <line x1="12" y1="16" x2="12.01" y2="16"></line>
           </svg>
           <span>{error}</span>
-          <button type="button" onClick={() => setError('')} className="pro-toast-dismiss">✕</button>
+          <button type="button" onClick={() => setError('')} className="pro-toast-dismiss"><CloseIcon size={14} /></button>
         </div>
       )}
 
@@ -1163,6 +1410,156 @@ export function NewsFeed({
 
         {/* MIDDLE COLUMN: Stories Carousel, Composer & Dynamic Feed */}
         <main className="pro-feed-center">
+          {/* USER DISCOVERY & FRIEND SEARCH BAR */}
+          <section className="pro-user-search-card">
+            <div className="pro-user-search-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="8.5" cy="7" r="4"></circle>
+                  <line x1="20" y1="8" x2="20" y2="14"></line>
+                  <line x1="23" y1="11" x2="17" y2="11"></line>
+                </svg>
+                <strong style={{ fontSize: '15px', color: 'var(--text-color, #0f172a)' }}>Find Friends & People</strong>
+              </div>
+              <span style={{ fontSize: '12px', color: 'var(--muted, #64748b)' }}>Search across Gather</span>
+            </div>
+
+            <div className="pro-user-search-input-wrap">
+              <span className="pro-user-search-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+              </span>
+              <input
+                type="text"
+                placeholder="Search users by name, username (@handle), or email to add friends..."
+                value={userSearchQuery}
+                onChange={e => setUserSearchQuery(e.target.value)}
+                className="pro-user-search-input"
+              />
+              {userSearchQuery && (
+                <button
+                  type="button"
+                  className="pro-user-search-clear"
+                  onClick={() => {
+                    setUserSearchQuery('')
+                    setUserSearchResults([])
+                  }}
+                  title="Clear search"
+                >
+                  <CloseIcon size={14} />
+                </button>
+              )}
+            </div>
+
+            {/* Live Search Results */}
+            {isSearchingUsers ? (
+              <div className="pro-user-search-loading">
+                <span className="spinner" /> Searching users…
+              </div>
+            ) : userSearchQuery.trim().length >= 1 ? (
+              <div className="pro-user-search-results">
+                {userSearchResults.length === 0 ? (
+                  <div className="pro-user-search-empty">
+                    No users found matching "{userSearchQuery}".
+                  </div>
+                ) : (
+                  userSearchResults.map(u => {
+                    const uName = u.nickname || `${u.first_name} ${u.last_name}`.trim() || u.username
+                    return (
+                      <div key={u.id} className="pro-user-search-item">
+                        <div
+                          style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: onOpenProfile ? 'pointer' : 'default', minWidth: 0, flex: 1 }}
+                          onClick={() => onOpenProfile?.(u.username)}
+                        >
+                          <UserAvatar avatarUrl={u.avatar_url} fallback={uName} size={40} />
+                          <div style={{ minWidth: 0 }}>
+                            <strong style={{ display: 'block', fontSize: '13.5px', color: 'var(--text-color, #0f172a)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {uName}
+                            </strong>
+                            <span style={{ fontSize: '12px', color: 'var(--muted, #64748b)' }}>
+                              @{u.username}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {u.friend_status === 'none' && (
+                            <button
+                              type="button"
+                              className="button button-primary"
+                              style={{ padding: '6px 12px', fontSize: '12.5px' }}
+                              onClick={() => handleSendFriendRequestFromSearch(u.id)}
+                            >
+                              + Add Friend
+                            </button>
+                          )}
+                          {u.friend_status === 'pending_sent' && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <span className="pro-friend-added-tag inline-flex items-center gap-1" style={{ fontSize: '11px' }}>
+                                Request Sent <CheckIcon className="w-3 h-3 text-emerald-600" />
+                              </span>
+                              <button
+                                type="button"
+                                style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
+                                onClick={() => handleCancelFriendRequestFromSearch(u.id)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
+                          {u.friend_status === 'pending_received' && (
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              <button
+                                type="button"
+                                className="button button-primary"
+                                style={{ padding: '6px 10px', fontSize: '12px' }}
+                                onClick={() => handleAcceptFriendRequestFromSearch(u.id)}
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                className="fb-secondary-btn"
+                                style={{ padding: '6px 10px', fontSize: '12px' }}
+                                onClick={() => handleDeclineFriendRequestFromSearch(u.id)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          )}
+                          {u.friend_status === 'friends' && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#059669', fontWeight: 600, background: '#ecfdf5', padding: '3px 8px', borderRadius: '12px' }}>
+                                <CheckIcon className="w-3.5 h-3.5 text-emerald-600" /> Friends
+                              </span>
+                              {onOpenGroupChat && (
+                                <button
+                                  type="button"
+                                  className="fb-secondary-btn"
+                                  style={{ padding: '4px 8px', fontSize: '11.5px' }}
+                                  onClick={onOpenGroupChat}
+                                >
+                                  Message
+                                </button>
+                              )}
+                            </div>
+                          )}
+                          {u.friend_status === 'blocked' && (
+                            <span style={{ fontSize: '12px', color: '#ef4444', fontWeight: 600 }}>
+                              Blocked
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+              </div>
+            ) : null}
+          </section>
           {/* 1. TOP 24-HOUR STORIES CAROUSEL SHELF */}
           <section className="pro-stories-shelf">
             {/* Create Story Card */}
@@ -1237,7 +1634,7 @@ export function NewsFeed({
                   className="pro-memory-dismiss-btn"
                   onClick={() => setShowMemoryBanner(false)}
                 >
-                  ✕
+                  <CloseIcon size={14} />
                 </button>
               </div>
               <div className="pro-memory-quote">
@@ -1265,7 +1662,11 @@ export function NewsFeed({
               <div className="pro-community-banner-top">
                 <div className="pro-banner-title-line">
                   <span className={`pro-banner-rule-pill ${currentCommunity.privacy_type}`}>
-                    {currentCommunity.privacy_type === 'private' ? '🔒 Private Community' : '🌐 Public Page'}
+                    {currentCommunity.privacy_type === 'private' ? (
+                      <span className="inline-flex items-center gap-1.5"><LockIcon className="w-3.5 h-3.5" /> Private Community</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5"><GlobeIcon className="w-3.5 h-3.5" /> Public Page</span>
+                    )}
                   </span>
                   <span className="pro-banner-slug">
                     {currentCommunity.privacy_type === 'private' ? 'c/' : 'p/'}{currentCommunity.slug}
@@ -1288,7 +1689,13 @@ export function NewsFeed({
                   className={`pro-membership-btn ${currentCommunity.is_member ? 'joined' : currentCommunity.is_pending ? 'pending' : 'join'}`}
                   onClick={() => handleToggleJoinCommunity(currentCommunity.slug, Boolean(currentCommunity.is_member), Boolean(currentCommunity.is_pending))}
                 >
-                  {currentCommunity.is_pending ? 'Request Pending ⏳' : currentCommunity.is_member ? 'Joined ✓' : 'Join Space'}
+                  {currentCommunity.is_pending ? (
+                    <span className="inline-flex items-center gap-1.5">Request Pending <ClockIcon className="w-3.5 h-3.5" /></span>
+                  ) : currentCommunity.is_member ? (
+                    <span className="inline-flex items-center gap-1.5">Joined <CheckIcon className="w-3.5 h-3.5" /></span>
+                  ) : (
+                    'Join Space'
+                  )}
                 </button>
 
                 {currentCommunity.is_admin && currentCommunity.privacy_type === 'private' && (
@@ -1324,12 +1731,18 @@ export function NewsFeed({
                   <div className="pro-composer-dest">
                     <div className="pro-composer-name-line">
                       <span className="pro-composer-user-name">
-                        {isAnonymous ? 'Anonymous Member 🕵️' : (user.nickname || user.username)}
+                        {isAnonymous ? (
+                          <span className="inline-flex items-center gap-1.5"><AnonUserIcon className="w-4 h-4 text-slate-500" /> Anonymous Member</span>
+                        ) : (
+                          user.nickname || user.username
+                        )}
                       </span>
                       {selectedFeeling && (
                         <span className="pro-feeling-indicator">
                           is feeling <strong>{selectedFeeling}</strong>
-                          <button type="button" onClick={() => setSelectedFeeling(null)} className="pro-feeling-clear">✕</button>
+                          <button type="button" onClick={() => setSelectedFeeling(null)} className="pro-feeling-clear" aria-label="Clear feeling">
+                            <CloseIcon className="w-3 h-3" />
+                          </button>
                         </span>
                       )}
                     </div>
@@ -1348,7 +1761,7 @@ export function NewsFeed({
                             const canUserPost = c.can_post ?? (isPrivate ? c.is_admin : true)
                             return (
                               <option key={c.id} value={c.slug}>
-                                {isPrivate ? '🔒 Community: ' : '🌐 Page: '}
+                                {isPrivate ? 'Community: ' : 'Page: '}
                                 {c.name} ({isPrivate ? 'c/' : 'p/'}{c.slug}){!canUserPost ? ' [Admin Only]' : ''}
                               </option>
                             )
@@ -1363,9 +1776,9 @@ export function NewsFeed({
                           onChange={e => setPostAudience(e.target.value as any)}
                           className="pro-composer-dropdown"
                         >
-                          <option value="public">🌐 Public</option>
-                          <option value="friends">👥 Friends</option>
-                          <option value="only_me">🔒 Only Me</option>
+                          <option value="public">Public</option>
+                          <option value="friends">Friends</option>
+                          <option value="only_me">Only Me</option>
                         </select>
                       </div>
 
@@ -1376,9 +1789,9 @@ export function NewsFeed({
                           onChange={e => setPostAllowComments(e.target.value as any)}
                           className="pro-composer-dropdown"
                         >
-                          <option value="public">💬 Anyone can comment</option>
-                          <option value="friends">👥 Friends can comment</option>
-                          <option value="mentioned">🏷️ Mentioned only</option>
+                          <option value="public">Anyone can comment</option>
+                          <option value="friends">Friends can comment</option>
+                          <option value="mentioned">Mentioned profiles only</option>
                         </select>
                       </div>
                     </div>
@@ -1478,7 +1891,7 @@ export function NewsFeed({
                             <line x1="6" y1="20" x2="6" y2="14"></line>
                           </svg>
                           <strong>Create Community Poll</strong>
-                          <button type="button" onClick={() => setIsPollMode(false)} className="pro-poll-close-btn">✕</button>
+                          <button type="button" onClick={() => setIsPollMode(false)} className="pro-poll-close-btn"><CloseIcon size={14} /></button>
                         </div>
                         <input
                           type="text"
@@ -1520,7 +1933,7 @@ export function NewsFeed({
                           value={checkInLocation}
                           onChange={e => setCheckInLocation(e.target.value)}
                         />
-                        <button type="button" onClick={() => setShowLocationInput(false)} className="pro-poll-close-btn">✕</button>
+                        <button type="button" onClick={() => setShowLocationInput(false)} className="pro-poll-close-btn"><CloseIcon size={14} /></button>
                       </div>
                     )}
 
@@ -1533,7 +1946,7 @@ export function NewsFeed({
                           <img src={attachedPreview} alt="Attached Preview" className="pro-composer-media-element" />
                         )}
                         <button type="button" className="pro-remove-attachment-btn" onClick={clearImage}>
-                          ✕ Remove Media
+                          Remove Media
                         </button>
                       </div>
                     )}
@@ -1543,7 +1956,7 @@ export function NewsFeed({
                       <div className="pro-feelings-popover">
                         <div className="pro-feelings-header">
                           <strong>How are you feeling?</strong>
-                          <button type="button" onClick={() => setShowFeelingsPicker(false)} className="pro-feeling-close">✕</button>
+                          <button type="button" onClick={() => setShowFeelingsPicker(false)} className="pro-feeling-close"><CloseIcon size={14} /></button>
                         </div>
                         <div className="pro-feelings-grid">
                           {FEELINGS_LIST.map(f => (
@@ -1807,7 +2220,11 @@ export function NewsFeed({
                           title={`View ${post.community.name}`}
                         >
                           <span className="space-chip-icon">
-                            {post.community.privacy_type === 'private' ? '🔒' : '🌐'}
+                            {post.community.privacy_type === 'private' ? (
+                              <LockIcon className="w-3 h-3 text-amber-500 inline-block" />
+                            ) : (
+                              <GlobeIcon className="w-3 h-3 text-blue-500 inline-block" />
+                            )}
                           </span>
                           <strong className="space-chip-slug">
                             {post.community.privacy_type === 'private' ? 'c/' : 'p/'}{post.community.slug}
@@ -1843,7 +2260,9 @@ export function NewsFeed({
                         {postLocation && (
                           <>
                             <span className="pro-meta-dot">•</span>
-                            <span className="pro-post-location-tag">📍 {postLocation}</span>
+                            <span className="pro-post-location-tag inline-flex items-center gap-1">
+                              <MapPinIcon className="w-3 h-3 text-rose-500" /> {postLocation}
+                            </span>
                           </>
                         )}
 
@@ -1852,7 +2271,9 @@ export function NewsFeed({
 
                         {post.updated_at && <span className="pro-edited-tag">(edited)</span>}
                         {post.source === 'watch' && (
-                          <span className="pro-watch-source-pill">🎬 Watch Video</span>
+                          <span className="pro-watch-source-pill inline-flex items-center gap-1">
+                            <PlayIcon className="w-3 h-3 text-blue-600" /> Watch Video
+                          </span>
                         )}
                       </div>
 
@@ -2073,7 +2494,9 @@ export function NewsFeed({
                         {/* Interactive Poll Component if attached */}
                         {postPoll && (
                           <div className="pro-post-poll-card">
-                            <h4 className="pro-poll-question">📊 {postPoll.question}</h4>
+                            <h4 className="pro-poll-question inline-flex items-center gap-2">
+                              <BarChartIcon className="w-4 h-4 text-blue-600 inline-block" /> {postPoll.question}
+                            </h4>
                             <div className="pro-poll-options-list">
                               <button
                                 type="button"
@@ -2082,7 +2505,9 @@ export function NewsFeed({
                               >
                                 <div className="pro-poll-option-fill" style={{ width: `${pct1}%` }}></div>
                                 <div className="pro-poll-option-content">
-                                  <span>{postPoll.opt1} {votes.userVoted === 1 && '✓'}</span>
+                                  <span className="inline-flex items-center gap-1">
+                                    {postPoll.opt1} {votes.userVoted === 1 && <CheckIcon className="w-3.5 h-3.5 text-emerald-600 inline-block" />}
+                                  </span>
                                   <strong>{pct1}% ({votes.option1})</strong>
                                 </div>
                               </button>
@@ -2094,7 +2519,9 @@ export function NewsFeed({
                               >
                                 <div className="pro-poll-option-fill" style={{ width: `${pct2}%` }}></div>
                                 <div className="pro-poll-option-content">
-                                  <span>{postPoll.opt2} {votes.userVoted === 2 && '✓'}</span>
+                                  <span className="inline-flex items-center gap-1">
+                                    {postPoll.opt2} {votes.userVoted === 2 && <CheckIcon className="w-3.5 h-3.5 text-emerald-600 inline-block" />}
+                                  </span>
                                   <strong>{pct2}% ({votes.option2})</strong>
                                 </div>
                               </button>
@@ -2286,7 +2713,7 @@ export function NewsFeed({
                                           onClick={() => handleDeleteComment(post.id, c.id)}
                                           title="Delete comment"
                                         >
-                                          ✕
+                                          <CloseIcon size={13} />
                                         </button>
                                       )}
                                     </div>
@@ -2405,6 +2832,51 @@ export function NewsFeed({
             )}
           </div>
 
+          {/* Incoming Friend Requests (Real-time Pending Approvals) */}
+          {incomingFriendRequests.length > 0 && (
+            <div className="pro-sidebar-card" style={{ borderColor: '#3b82f6', background: 'rgba(59, 130, 246, 0.04)' }}>
+              <div className="pro-sidebar-card-header" style={{ color: '#2563eb' }}>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="8.5" cy="7" r="4"></circle>
+                  <line x1="20" y1="8" x2="20" y2="14"></line>
+                  <line x1="23" y1="11" x2="17" y2="11"></line>
+                </svg>
+                <span>Friend Requests ({incomingFriendRequests.length})</span>
+              </div>
+
+              <div className="pro-friends-list">
+                {incomingFriendRequests.map(req => (
+                  <div key={req.id} className="pro-friend-item" style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
+                    <UserAvatar avatarUrl={req.avatar_url || undefined} fallback={req.name} size={38} />
+                    <div className="pro-friend-info" style={{ flex: 1 }}>
+                      <strong className="pro-friend-name">{req.name}</strong>
+                      <span className="pro-friend-mutual">@{req.username}</span>
+                      <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
+                        <button
+                          type="button"
+                          className="pro-add-friend-btn"
+                          style={{ padding: '4px 10px', fontSize: '12px' }}
+                          onClick={() => handleAcceptFriend(req.user_id)}
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          style={{ padding: '4px 10px', fontSize: '12px' }}
+                          onClick={() => handleDeclineFriend(req.user_id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* "People You May Know" Recommendations */}
           <div className="pro-sidebar-card">
             <div className="pro-sidebar-card-header">
@@ -2434,7 +2906,19 @@ export function NewsFeed({
                       </strong>
                       <span className="pro-friend-mutual">@{friend.username}</span>
                       {friend.isAdded ? (
-                        <span className="pro-friend-added-tag">Request Sent ✓</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span className="pro-friend-added-tag inline-flex items-center gap-1">
+                            Request Sent <CheckIcon className="w-3 h-3 text-emerald-600" />
+                          </span>
+                          <button
+                            type="button"
+                            style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: '11px', cursor: 'pointer', textDecoration: 'underline' }}
+                            onClick={() => handleCancelFriendRequest(friend.id)}
+                            title="Cancel friend request"
+                          >
+                            Cancel
+                          </button>
+                        </div>
                       ) : (
                         <button
                           type="button"
@@ -2483,7 +2967,11 @@ export function NewsFeed({
                           className={`pro-rsvp-btn ${ev.rsvpStatus === 'going' ? 'active' : ''}`}
                           onClick={() => handleToggleEventRSVP(ev.id, ev.rsvpStatus === 'going' ? 'none' : 'going')}
                         >
-                          {ev.rsvpStatus === 'going' ? 'Going ✓' : 'RSVP Going'}
+                          {ev.rsvpStatus === 'going' ? (
+                            <span className="inline-flex items-center gap-1">Going <CheckIcon className="w-3 h-3" /></span>
+                          ) : (
+                            'RSVP Going'
+                          )}
                         </button>
                         <button
                           type="button"
@@ -2533,7 +3021,7 @@ export function NewsFeed({
                         <span>{currentStory.timeAgo}</span>
                       </div>
                     </div>
-                    <button type="button" className="pro-modal-close-btn" onClick={() => setViewingStoryIndex(null)}>✕</button>
+                    <button type="button" className="pro-modal-close-btn" onClick={() => setViewingStoryIndex(null)}><CloseIcon size={18} /></button>
                   </div>
 
                   {/* Story Canvas Body */}
@@ -2613,7 +3101,7 @@ export function NewsFeed({
           <div className="pro-space-modal" onClick={e => e.stopPropagation()}>
             <div className="pro-modal-header">
               <h3 className="pro-modal-title">Create 24-Hour Story</h3>
-              <button type="button" className="pro-modal-close-btn" onClick={() => setShowCreateStoryModal(false)}>✕</button>
+              <button type="button" className="pro-modal-close-btn" onClick={() => setShowCreateStoryModal(false)}><CloseIcon size={18} /></button>
             </div>
             <form onSubmit={handleCreateStorySubmit} className="pro-modal-form">
               <div className="pro-form-field">
@@ -2657,13 +3145,19 @@ export function NewsFeed({
         <div className="pro-modal-overlay" onClick={() => setTippingPost(null)}>
           <div className="pro-space-modal tip-modal" onClick={e => e.stopPropagation()}>
             <div className="pro-modal-header">
-              <h3 className="pro-modal-title">⭐ Send Stars to @{tippingPost.author.username}</h3>
-              <button type="button" className="pro-modal-close-btn" onClick={() => setTippingPost(null)}>✕</button>
+              <h3 className="pro-modal-title inline-flex items-center gap-1.5">
+                <StarIcon filled className="w-4 h-4 text-amber-500 fill-amber-500 inline-block" /> Send Stars to @{tippingPost.author.username}
+              </h3>
+              <button type="button" className="pro-modal-close-btn" onClick={() => setTippingPost(null)} aria-label="Close">
+                <CloseIcon className="w-4 h-4" />
+              </button>
             </div>
 
             {tipSuccessAnim ? (
               <div className="pro-tip-celebrate">
-                <div className="pro-celebrate-star">🌟</div>
+                <div className="pro-celebrate-star">
+                  <StarIcon filled className="w-12 h-12 text-amber-500 fill-amber-500 inline-block" />
+                </div>
                 <h4>{tipSuccessAnim}</h4>
                 <p>Thank you for supporting creators on our platform!</p>
               </div>
@@ -2674,7 +3168,9 @@ export function NewsFeed({
                 </p>
                 <div className="pro-stars-balance-row">
                   <span>Available Balance:</span>
-                  <strong>⭐ {starsBalance} Stars</strong>
+                  <strong className="inline-flex items-center gap-1">
+                    <StarIcon filled className="w-3.5 h-3.5 text-amber-500 fill-amber-500 inline-block" /> {starsBalance} Stars
+                  </strong>
                 </div>
 
                 <div className="pro-tip-tier-grid">
@@ -2685,7 +3181,9 @@ export function NewsFeed({
                       className="pro-tip-card-btn"
                       onClick={() => handleSendStars(amount)}
                     >
-                      <span className="pro-tip-stars-num">⭐ {amount}</span>
+                      <span className="pro-tip-stars-num inline-flex items-center gap-1">
+                        <StarIcon filled className="w-3.5 h-3.5 text-amber-500 fill-amber-500 inline-block" /> {amount}
+                      </span>
                       <span className="pro-tip-sublabel">${(amount * 0.01).toFixed(2)} USD</span>
                     </button>
                   ))}
@@ -2702,7 +3200,9 @@ export function NewsFeed({
           <div className="pro-space-modal saved-modal" onClick={e => e.stopPropagation()}>
             <div className="pro-modal-header">
               <h3 className="pro-modal-title">Saved Collections ({savedPostIds.size})</h3>
-              <button type="button" className="pro-modal-close-btn" onClick={() => setShowSavedModal(false)}>✕</button>
+              <button type="button" className="pro-modal-close-btn" onClick={() => setShowSavedModal(false)} aria-label="Close">
+                <CloseIcon className="w-4 h-4" />
+              </button>
             </div>
             <div className="pro-saved-list">
               {savedPostsList.length === 0 ? (
@@ -2735,7 +3235,9 @@ export function NewsFeed({
           <div className="pro-space-modal" onClick={e => e.stopPropagation()}>
             <div className="pro-modal-header">
               <h3 className="pro-modal-title">Create Page or Community</h3>
-              <button type="button" className="pro-modal-close-btn" onClick={() => setShowCreateCommunity(false)}>✕</button>
+              <button type="button" className="pro-modal-close-btn" onClick={() => setShowCreateCommunity(false)} aria-label="Close">
+                <CloseIcon className="w-4 h-4" />
+              </button>
             </div>
 
             <form onSubmit={handleCreateCommunitySubmit} className="pro-modal-form">
@@ -2750,7 +3252,9 @@ export function NewsFeed({
                   onClick={() => setNewType('public')}
                 >
                   <div className="pro-type-card-head">
-                    <span className="pro-type-badge public">🌐 Public Page</span>
+                    <span className="pro-type-badge public inline-flex items-center gap-1.5">
+                      <GlobeIcon className="w-3.5 h-3.5" /> Public Page
+                    </span>
                   </div>
                   <strong>Page</strong>
                   <p>Open for all to join directly. Every member can freely publish text, photos, and videos.</p>
@@ -2761,7 +3265,9 @@ export function NewsFeed({
                   onClick={() => setNewType('private')}
                 >
                   <div className="pro-type-card-head">
-                    <span className="pro-type-badge private">🔒 Private Community</span>
+                    <span className="pro-type-badge private inline-flex items-center gap-1.5">
+                      <LockIcon className="w-3.5 h-3.5" /> Private Community
+                    </span>
                   </div>
                   <strong>Community</strong>
                   <p>Only Admins can publish posts. Members can view, react, and comment.</p>
@@ -2887,7 +3393,9 @@ export function NewsFeed({
           <div className="pro-space-modal requests-modal" onClick={e => e.stopPropagation()}>
             <div className="pro-modal-header">
               <h3 className="pro-modal-title">Pending Member Requests</h3>
-              <button type="button" className="pro-modal-close-btn" onClick={() => setShowRequestsModal(false)}>✕</button>
+              <button type="button" className="pro-modal-close-btn" onClick={() => setShowRequestsModal(false)} aria-label="Close">
+                <CloseIcon className="w-4 h-4" />
+              </button>
             </div>
             <div className="pro-requests-body">
               {loadingRequests ? (
@@ -2936,7 +3444,9 @@ export function NewsFeed({
           <div className="pro-space-modal" onClick={e => e.stopPropagation()}>
             <div className="pro-modal-header">
               <h3 className="pro-modal-title">Report Post</h3>
-              <button type="button" className="pro-modal-close-btn" onClick={() => setShowReportModal(null)}>✕</button>
+              <button type="button" className="pro-modal-close-btn" onClick={() => setShowReportModal(null)} aria-label="Close">
+                <CloseIcon className="w-4 h-4" />
+              </button>
             </div>
             <div className="pro-modal-body" style={{ padding: '20px' }}>
               <p style={{ margin: '0 0 16px', color: 'var(--text-muted)' }}>
@@ -2978,12 +3488,14 @@ export function NewsFeed({
           <div className="pro-space-modal" onClick={e => e.stopPropagation()}>
             <div className="pro-modal-header">
               <h3 className="pro-modal-title">Why you're seeing this ad</h3>
-              <button type="button" className="pro-modal-close-btn" onClick={() => setShowAdTargetingModal(false)}>✕</button>
+              <button type="button" className="pro-modal-close-btn" onClick={() => setShowAdTargetingModal(false)} aria-label="Close">
+                <CloseIcon className="w-4 h-4" />
+              </button>
             </div>
             <div className="pro-modal-body" style={{ padding: '20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-                <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '22px' }}>
-                  🎯
+                <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#eff6ff', color: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <TargetIcon className="w-6 h-6 text-blue-600" />
                 </div>
                 <div>
                   <strong>Audience Targeting Insights</strong>
@@ -2991,10 +3503,18 @@ export function NewsFeed({
                 </div>
               </div>
               <div style={{ background: 'var(--hover)', borderRadius: '10px', padding: '14px', fontSize: '13px', lineHeight: '1.6', marginBottom: '16px' }}>
-                <div>📍 <strong>Location:</strong> People located in Bangladesh</div>
-                <div>🎂 <strong>Age:</strong> 18 to 65+</div>
-                <div>💡 <strong>Interests:</strong> Technology, Online Shopping, Social Networking</div>
-                <div>📱 <strong>Device:</strong> Modern Web and Mobile browsers</div>
+                <div className="inline-flex items-center gap-1.5 w-full">
+                  <MapPinIcon className="w-3.5 h-3.5 text-rose-500 inline-block" /> <strong>Location:</strong> People located in Bangladesh
+                </div>
+                <div className="inline-flex items-center gap-1.5 w-full">
+                  <CalendarIcon className="w-3.5 h-3.5 text-blue-500 inline-block" /> <strong>Age:</strong> 18 to 65+
+                </div>
+                <div className="inline-flex items-center gap-1.5 w-full">
+                  <SparkleIcon className="w-3.5 h-3.5 text-amber-500 inline-block" /> <strong>Interests:</strong> Technology, Online Shopping, Social Networking
+                </div>
+                <div className="inline-flex items-center gap-1.5 w-full">
+                  <SmartphoneIcon className="w-3.5 h-3.5 text-indigo-500 inline-block" /> <strong>Device:</strong> Modern Web and Mobile browsers
+                </div>
               </div>
               <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '0 0 16px' }}>
                 You can manage your ad preferences and personalization anytime in your Gather Settings.
@@ -3010,7 +3530,9 @@ export function NewsFeed({
       {/* Image Lightbox */}
       {fullImageUrl && (
         <div className="pro-lightbox-overlay" onClick={() => setFullImageUrl(null)}>
-          <button type="button" className="pro-lightbox-close-btn" onClick={() => setFullImageUrl(null)}>✕</button>
+          <button type="button" className="pro-lightbox-close-btn" onClick={() => setFullImageUrl(null)} aria-label="Close">
+            <CloseIcon className="w-5 h-5 text-white" />
+          </button>
           <img src={fullImageUrl} alt="Full screen preview" className="pro-lightbox-image" onClick={e => e.stopPropagation()} />
         </div>
       )}

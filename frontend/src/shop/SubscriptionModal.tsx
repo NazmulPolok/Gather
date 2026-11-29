@@ -56,7 +56,11 @@ export function SubscriptionModal({
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
-              <span className="text-lg">💎</span>
+              <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                <polyline points="2 17 12 22 22 17" />
+                <polyline points="2 12 12 17 22 12" />
+              </svg>
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">Merchant SaaS Subscription & Billing</h3>
@@ -67,8 +71,12 @@ export function SubscriptionModal({
             type="button"
             onClick={onClose}
             className="rounded-full p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            aria-label="Close"
           >
-            ✕
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </div>
 
@@ -101,7 +109,9 @@ export function SubscriptionModal({
                   <ul className="space-y-2 border-t border-slate-100 dark:border-slate-800 pt-3">
                     {p.features.map((f, i) => (
                       <li key={i} className="flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-slate-300">
-                        <span className="text-emerald-500 font-bold">✓</span>
+                        <svg className="w-3.5 h-3.5 text-emerald-500 shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
                         <span>{f}</span>
                       </li>
                     ))}

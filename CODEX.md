@@ -54,10 +54,10 @@ Any feature, component, modal, or UI update implemented in this repository must 
    - Code must be production-grade, maintainable, fully typed, resilient, and architecturally clean. Never produce generic AI boilerplate or half-baked prototype code.
    - Never use raw/unformatted inputs, disconnected floating badges, misaligned prefixes, or browser-default unstyled fallback elements.
 
-2. **Professional Iconography Standard (Strictly No Sticker-Type or Cartoonish Icons):**
-   - **No Sticker Graphics or Emojis:** Never use cartoonish sticker-type graphics, flat clip-art illustrations, or raw emojis as primary UI icons or scaffolding.
-   - **Precision SVG Vectors:** Always use sleek, minimalist, scalable SVG vector icons (outline/stroke style, 1.5px to 2px stroke width, rounded caps and joins, benchmarked against Lucide, Feather, or Heroicons).
-   - **Modern Enclosures:** When colored emphasis is needed, enclose the monochromatic SVG vector inside a subtly tinted squircle or circle container (e.g., soft background like `#eff6ff` or `#ede9fe` with brand icon stroke like `#2563eb` or `#6d28d9`), rather than using multi-colored sticker art.
+2. **Professional Iconography Standard (STRICTLY NO EMOJIS, STICKERS, OR CARTOON/AI GRAPHICS):**
+   - **Absolute Prohibition on Emojis as UI Icons:** Never use raw Unicode emojis (e.g. ❌, 🚫, 💬, ★, 🔒, 🌐, 🤝, 🎉, 🎭, ⏳, 📷, 📌, 📎, 📄, 📍, 🛍️, 🎙️, 🗑, 🔔, 🔕, 📝, ♙, etc.) or cartoonish/AI-generated clip-art as icons, button labels, dropdown items, or navigation indicators. The only acceptable use of emojis in the entire project is within the user-facing chat emoji-picker or emotional post reactions (like Facebook's 7 post reactions), never in chrome, buttons, headers, tabs, or system actions.
+   - **Real Vector SVGs Benchmark:** Every icon in the application must be an authentic, crisp SVG vector icon (outline/stroke style, 1.5px to 2px stroke width, rounded caps and joins, exactly as used in tier-1 platforms like Facebook, Messenger, WhatsApp, Lucide, Heroicons, or Feather Icons).
+   - **Modern Enclosures:** When colored emphasis or status badges are needed, enclose the monochromatic SVG vector inside a subtly tinted squircle or circle container (e.g. soft background like `#eff6ff` or `#fef2f2` with brand icon stroke like `#2563eb` or `#ef4444`), rather than using multi-colored sticker art or emojis.
    - **Accessibility & Alignment:** Ensure icons are crisp, resolution-independent, vertically aligned with flexbox/inline-flex, and accompanied by accessible text labels or aria-labels.
 
 3. **Form Controls & Input Groups:**
@@ -638,3 +638,29 @@ These entries summarize prior work and requests gathered before this maintenance
 - **Verification:**
   - TypeScript compilation and Vite build succeeded with 0 errors (`npm run build` completed cleanly in 1.20s).
   - Dev server verified active and hot-reloading on `http://127.0.0.1:5173/`.
+
+
+### 2026-11-29: Enterprise Vector Iconography Standardization Across All Engines
+- **Mandate & Scope:**
+  - Standardized every icon across all three platform engines (Social Networking / Facebook, Communication / Messenger + WhatsApp, and E-Commerce SaaS / Shopify) to clean, production-grade SVG vector icons.
+  - Strictly eliminated raw Unicode emojis, cartoon icons, and AI-generated clip art from UI chrome, buttons, badges, headers, modals, and tab navigations.
+  - Embedded the permanent mandate into `CODEX.md` (Section 2) so future Antigravity agents preserve and enforce this standard.
+- **Engine-Wide Upgrades:**
+  1. **Social Networking Engine (Facebook):**
+     - Upgraded `NewsFeed.tsx`, `ProfileView.tsx`, `SettingsView.tsx`, `SettingsMenu.tsx`, and `NotificationCenter.tsx`.
+     - Replaced all close buttons, privacy locks, globe public tags, checkmarks, status indicators, modal actions, and dropdown icons with vector SVGs.
+     - Post composer, audience selectors, privacy toggles, feelings/actions, and story poll actions now feature polished vector chrome.
+  2. **Communication Engine (Messenger + WhatsApp & E2EE Architecture):**
+     - Upgraded `ChatHome.tsx`, `DirectChatStarterModal.tsx`, `SafetyNumberModal.tsx`, and `StoreCatalogShareModal.tsx`.
+     - Standardized all chat chrome: search clear, group switcher, E2EE security lock, backup/export button, disappearing message timer, mic recording, attachment triggers, reply/forward actions, pin/star toggles, and member roles to authentic Messenger/WhatsApp-grade SVG vectors.
+     - Preserved user emoji-picker for message content and emotional reactions while keeping all UI interaction controls 100% SVG vectors.
+  3. **E-Commerce SaaS Engine (Shopify B2C):**
+     - Upgraded `ShopView.tsx`, `CourierTrackingModal.tsx`, `DeveloperModal.tsx`, `FinanceModal.tsx`, `MarketingModal.tsx`, `StoreBuilderModal.tsx`, `StaffManagementModal.tsx`, `SubscriptionModal.tsx`, `InvoiceModal.tsx`, `B2CLoyaltyModal.tsx`, and `AppStoreModal.tsx`.
+     - Replaced merchant subtabs (Store Builder, Customers, Marketing, Delivery, Finance, Staff, App Store, Developer, B2C Loyalty, SaaS Plan) with custom SVG icons (`IconPalette`, `IconUsers`, `IconMegaphone`, `IconTruck`, `IconCard`, `IconShieldCheck`, `IconPackage`, `IconBolt`, `IconStar`, `IconRocket`).
+     - Replaced order fulfillment stepper dots, invoice/tracking action triggers, tier badges, and webhook test triggers with vector SVGs.
+  4. **Video Streaming Engine (Watch):**
+     - Upgraded `WatchView.tsx`: replaced all modal close buttons, creator verified badges, readiness tags, and membership perks checkmarks with SVG vector icons (`IconClose`, `IconCheck`, etc.).
+- **Verification & Status:**
+  - TypeScript validation (`npx tsc --noEmit`): Passed with 0 errors.
+  - Production build (`npm run build`): Succeeded in 1.19s with 0 errors.
+  - Backend status: Docker container `groupchat-backend-1` healthy and running on port 8000; database migrations at head (`0019_friend_requests`); Redis online.

@@ -14,6 +14,15 @@ import { UserAvatar } from '../components/UserAvatar'
 // Outline/Stroke SVG vectors, Lucide/Heroicons standard (1.8-2px stroke)
 // =========================================================================
 
+function IconClose({ size = 16, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+  )
+}
+
 function IconSearch({ size = 16 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -125,9 +134,9 @@ function IconSettings({ size = 16 }: { size?: number }) {
   )
 }
 
-function IconCheck({ size = 16 }: { size?: number }) {
+function IconCheck({ size = 16, className = '' }: { size?: number; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
       <polyline points="20 6 9 17 4 12" />
     </svg>
   )
@@ -1093,7 +1102,7 @@ export function WatchView({
       {error && (
         <div className="yt-top-toast-error">
           <span>{error}</span>
-          <button type="button" onClick={() => setError('')}>✕</button>
+          <button type="button" onClick={() => setError('')}><IconClose size={16} /></button>
         </div>
       )}
 
@@ -1305,7 +1314,7 @@ export function WatchView({
                       className="yt-ad-skip-btn"
                       onClick={() => setAdState(prev => ({ ...prev, active: false, hasSkipped: true }))}
                     >
-                      Skip Ad ➔
+                      Skip Ad
                     </button>
                   ) : (
                     <div className="yt-ad-countdown-pill">
@@ -1370,7 +1379,7 @@ export function WatchView({
                 <div className="yt-stats-nerds-panel">
                   <div className="yt-stats-header">
                     <strong>Stats for Nerds (Video Streaming Engine)</strong>
-                    <button type="button" onClick={() => setShowStatsForNerds(false)}>✕</button>
+                    <button type="button" onClick={() => setShowStatsForNerds(false)}><IconClose size={16} /></button>
                   </div>
                   <div className="yt-stats-row"><span>Video ID:</span> <code>{activeWatchPost.id}</code></div>
                   <div className="yt-stats-row"><span>Protocol:</span> <code>{streamProtocol.toUpperCase()} (Manifest active)</code></div>
@@ -1535,7 +1544,7 @@ export function WatchView({
                     >
                       {activeWatchPost.community.name}
                     </strong>
-                    <span className="yt-verified-badge" title="Verified Creator">✓</span>
+                    <span className="yt-verified-badge" title="Verified Creator"><IconCheck size={11} /></span>
                   </div>
                   <span className="yt-sub-count">
                     {activeWatchPost.community.member_count} {activeWatchPost.community.member_count === 1 ? 'subscriber' : 'subscribers'}
@@ -2751,7 +2760,7 @@ export function WatchView({
                         <td><span className="yt-policy-pill creator">Monetized by creator</span></td>
                         <td><span className="yt-claim-status-pill clean">100% Original</span></td>
                         <td>
-                          <span className="yt-claim-clean-tag">✓ Protected</span>
+                          <span className="yt-claim-clean-tag"><IconCheck size={11} className="inline mr-1" />Protected</span>
                         </td>
                       </tr>
                     </tbody>
@@ -3022,7 +3031,7 @@ export function WatchView({
                   <div className="yt-channel-main-info">
                     <div className="yt-channel-title-row">
                       <h1>{channelComm?.name || currentSlug}</h1>
-                      <span className="yt-verified-badge" title="Verified Creator">✓ Verified Creator</span>
+                      <span className="yt-verified-badge" title="Verified Creator"><IconCheck size={11} className="inline mr-1" />Verified Creator</span>
                     </div>
                     <div className="yt-channel-meta-stats">
                       <span>@{currentSlug}</span>
@@ -3199,7 +3208,7 @@ export function WatchView({
                 className={`yt-cat-chip ${selectedCategory === cat ? 'active' : ''}`}
                 onClick={() => setSelectedCategory(cat)}
               >
-                {cat === 'Trending' ? '🔥 Trending' : cat}
+                {cat}
               </button>
             ))}
           </div>
@@ -3286,7 +3295,7 @@ export function WatchView({
                 <h3>Upload Video to Channel</h3>
                 <small>Step {uploadStep} of 4 • Multi-bitrate HLS Transcoding & Rights Check</small>
               </div>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsUploadVideoModal(false)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setIsUploadVideoModal(false)}><IconClose size={18} /></button>
             </div>
 
             {uploadError && <div className="yt-modal-error-alert">{uploadError}</div>}
@@ -3380,7 +3389,7 @@ export function WatchView({
                     disabled={!selectedVideoFile || !videoTitle.trim()}
                     onClick={() => setUploadStep(2)}
                   >
-                    Next: Elements ➔
+                    Next: Elements
                   </button>
                 </div>
               </div>
@@ -3390,19 +3399,19 @@ export function WatchView({
                 <div className="yt-step-card">
                   <strong>Auto-Generated Subtitles (WebVTT)</strong>
                   <p>English, Bengali, and Spanish tracks will be generated automatically.</p>
-                  <span className="yt-badge-ready">✓ Ready</span>
+                  <span className="yt-badge-ready"><IconCheck size={11} className="inline mr-1" />Ready</span>
                 </div>
                 <div className="yt-step-card">
                   <strong>End Screen Video Cards</strong>
                   <p>Encourage viewers to subscribe and watch next clip.</p>
-                  <span className="yt-badge-ready">✓ Enabled</span>
+                  <span className="yt-badge-ready"><IconCheck size={11} className="inline mr-1" />Enabled</span>
                 </div>
                 <div className="yt-modal-footer">
                   <button type="button" className="yt-btn-secondary" onClick={() => setUploadStep(1)}>
                     Back
                   </button>
                   <button type="button" className="yt-btn-primary" onClick={() => setUploadStep(3)}>
-                    Next: Rights & Safety Checks ➔
+                    Next: Rights & Safety Checks
                   </button>
                 </div>
               </div>
@@ -3430,7 +3439,7 @@ export function WatchView({
                     Back
                   </button>
                   <button type="button" className="yt-btn-primary" onClick={() => setUploadStep(4)}>
-                    Next: Visibility & Upload ➔
+                    Next: Visibility & Upload
                   </button>
                 </div>
               </div>
@@ -3530,7 +3539,7 @@ export function WatchView({
           <div className="yt-modal-card" onClick={e => e.stopPropagation()}>
             <div className="yt-modal-header">
               <h3>Start Live Stream</h3>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsLiveModalOpen(false)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setIsLiveModalOpen(false)}><IconClose size={18} /></button>
             </div>
             <div className="yt-form-group">
               <label>Stream Title</label>
@@ -3582,7 +3591,7 @@ export function WatchView({
                   setTimeout(() => setNotice(''), 3000)
                 }}
               >
-                Go Live Now ➔
+                Go Live Now
               </button>
             </div>
           </div>
@@ -3597,7 +3606,7 @@ export function WatchView({
           <div className="yt-modal-card" onClick={e => e.stopPropagation()}>
             <div className="yt-modal-header">
               <h3>Support Creator with Super Thanks</h3>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsSuperThanksOpen(false)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setIsSuperThanksOpen(false)}><IconClose size={18} /></button>
             </div>
             <p>Your contribution directly supports the channel and pins your highlighted message in the comments.</p>
             <div className="yt-super-amounts-row">
@@ -3642,7 +3651,7 @@ export function WatchView({
           <div className="yt-modal-card" onClick={e => e.stopPropagation()}>
             <div className="yt-modal-header">
               <h3>Join Channel Membership</h3>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsMembershipModalOpen(false)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setIsMembershipModalOpen(false)}><IconClose size={18} /></button>
             </div>
             <div className="yt-membership-tiers-grid">
               <div
@@ -3652,8 +3661,8 @@ export function WatchView({
                 <h4>Bronze Supporter</h4>
                 <div className="yt-tier-price">$1.99 / month</div>
                 <ul>
-                  <li>✓ Loyalty badges by your name</li>
-                  <li>✓ Custom channel emojis</li>
+                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Loyalty badges by your name</li>
+                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Custom channel perks</li>
                 </ul>
               </div>
               <div
@@ -3663,9 +3672,9 @@ export function WatchView({
                 <h4>Silver Insider</h4>
                 <div className="yt-tier-price">$4.99 / month</div>
                 <ul>
-                  <li>✓ All Bronze perks</li>
-                  <li>✓ Early access to new videos</li>
-                  <li>✓ Members-only live chats</li>
+                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />All Bronze perks</li>
+                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Early access to new videos</li>
+                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Members-only live chats</li>
                 </ul>
               </div>
               <div
@@ -3675,9 +3684,9 @@ export function WatchView({
                 <h4>Gold VIP</h4>
                 <div className="yt-tier-price">$9.99 / month</div>
                 <ul>
-                  <li>✓ All Silver perks</li>
-                  <li>✓ Direct monthly Q&A</li>
-                  <li>✓ Video credits shout-out</li>
+                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />All Silver perks</li>
+                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Direct monthly Q&A</li>
+                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Video credits shout-out</li>
                 </ul>
               </div>
             </div>
@@ -3709,7 +3718,7 @@ export function WatchView({
           <div className="yt-modal-card" onClick={e => e.stopPropagation()}>
             <div className="yt-modal-header">
               <h3>Create New Playlist</h3>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsCreatePlaylistOpen(false)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setIsCreatePlaylistOpen(false)}><IconClose size={18} /></button>
             </div>
             <div className="yt-form-group">
               <label>Playlist Title</label>
@@ -3755,7 +3764,7 @@ export function WatchView({
           <div className="yt-modal-card" onClick={e => e.stopPropagation()}>
             <div className="yt-modal-header">
               <h3>Share Video</h3>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setSharePost(null)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setSharePost(null)}><IconClose size={18} /></button>
             </div>
             <p>Copy the link or share directly to your networks:</p>
             <div className="yt-share-url-box">
@@ -3789,7 +3798,7 @@ export function WatchView({
           <div className="yt-modal-card" onClick={e => e.stopPropagation()}>
             <div className="yt-modal-header">
               <h3>Create Video Channel</h3>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsOpenPageModal(false)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setIsOpenPageModal(false)}><IconClose size={18} /></button>
             </div>
             {pageError && <div className="yt-modal-error-alert">{pageError}</div>}
             <div className="yt-form-group">
@@ -3879,7 +3888,7 @@ export function WatchView({
           <div className="yt-modal-card" onClick={e => e.stopPropagation()}>
             <div className="yt-modal-header">
               <h3>Save Video to Playlist</h3>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsAddToPlaylistOpen(false)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setIsAddToPlaylistOpen(false)}><IconClose size={18} /></button>
             </div>
             <p className="yt-modal-desc">
               Select one or more playlists to add <strong>"{activeWatchPost.title}"</strong>:
@@ -3955,7 +3964,7 @@ export function WatchView({
                 <IconFlag size={20} />
                 <h3>Report Video</h3>
               </div>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsReportModalOpen(false)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setIsReportModalOpen(false)}><IconClose size={18} /></button>
             </div>
             <p className="yt-modal-desc">
               If this video violates Gather Community Guidelines, submit a report for immediate moderator evaluation:
@@ -4017,7 +4026,7 @@ export function WatchView({
                 <IconEdit size={20} />
                 <h3>Edit Video Details</h3>
               </div>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setEditingPost(null)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setEditingPost(null)}><IconClose size={18} /></button>
             </div>
 
             <div className="yt-form-group">
@@ -4104,7 +4113,7 @@ export function WatchView({
                 <IconCopyright size={20} />
                 <h3>Dispute Content ID Claim #{disputeClaimId}</h3>
               </div>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsDisputeModalOpen(false)}>✕</button>
+              <button type="button" className="yt-modal-close-btn" onClick={() => setIsDisputeModalOpen(false)}><IconClose size={18} /></button>
             </div>
             <p className="yt-modal-desc">
               Select the legal grounds upon which you are contesting this automated Content ID match:

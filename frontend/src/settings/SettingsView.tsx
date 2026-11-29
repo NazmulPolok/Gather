@@ -2,6 +2,107 @@ import { useEffect, useState } from 'react'
 import { api, type ActivityItem, type AuthUser, type PostItem, type UserSession, type UserSettings } from '../api/client'
 import { UserAvatar } from '../components/UserAvatar'
 
+// Professional Meta-style SVG Icons
+const ShoppingBagIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+    <line x1="3" y1="6" x2="21" y2="6" />
+    <path d="M16 10a4 4 0 0 1-8 0" />
+  </svg>
+)
+const VideoIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polygon points="23 7 16 12 23 17 23 7" />
+    <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+  </svg>
+)
+const ShieldIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+  </svg>
+)
+const SmartphoneIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+    <line x1="12" y1="18" x2="12.01" y2="18" />
+  </svg>
+)
+const LaptopIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="4" width="18" height="12" rx="2" />
+    <line x1="2" y1="20" x2="22" y2="20" />
+  </svg>
+)
+const TrashIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="3 6 5 6 21 6" />
+    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+  </svg>
+)
+const ArchiveIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="21 8 21 21 3 21 3 8" />
+    <rect x="1" y="3" width="22" height="5" />
+    <line x1="10" y1="12" x2="14" y2="12" />
+  </svg>
+)
+const BookmarkIcon = ({ className = 'w-5 h-5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+  </svg>
+)
+const FolderIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+  </svg>
+)
+const LockIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+)
+const ClockIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <polyline points="12 6 12 12 16 14" />
+  </svg>
+)
+const SunIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="5" />
+    <line x1="12" y1="1" x2="12" y2="3" />
+    <line x1="12" y1="21" x2="12" y2="23" />
+    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+    <line x1="1" y1="12" x2="3" y2="12" />
+    <line x1="21" y1="12" x2="23" y2="12" />
+    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+  </svg>
+)
+const MoonIcon = ({ className = 'w-3.5 h-3.5' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+  </svg>
+)
+const EditIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+  </svg>
+)
+const MessageIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </svg>
+)
+const ThumbsUpIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+  </svg>
+)
+
 interface SettingsViewProps {
   token: string
   currentUser: AuthUser
@@ -382,13 +483,13 @@ export function SettingsView({
           {/* Quick jump actions at bottom */}
           <div className="fb-settings-sidebar-bottom">
             {onOpenShop && (
-              <button type="button" className="fb-settings-quick-link" onClick={onOpenShop}>
-                🛒 Open Shop Manager
+              <button type="button" className="fb-settings-quick-link inline-flex items-center gap-1.5" onClick={onOpenShop}>
+                <ShoppingBagIcon className="w-4 h-4 text-emerald-600" /> Open Shop Manager
               </button>
             )}
             {onOpenWatch && (
-              <button type="button" className="fb-settings-quick-link" onClick={onOpenWatch}>
-                📺 Watch Creator Studio
+              <button type="button" className="fb-settings-quick-link inline-flex items-center gap-1.5" onClick={onOpenWatch}>
+                <VideoIcon className="w-4 h-4 text-blue-600" /> Watch Creator Studio
               </button>
             )}
             {onSignOut && (
@@ -422,9 +523,9 @@ export function SettingsView({
                       value={settings.who_can_see_posts}
                       onChange={e => updateSettingField('who_can_see_posts', e.target.value as any)}
                     >
-                      <option value="public">🌐 Public (Anyone on Gather)</option>
-                      <option value="friends">👥 Friends (Your connections only)</option>
-                      <option value="only_me">🔒 Only Me (Private to you)</option>
+                      <option value="public">Public (Anyone on Gather)</option>
+                      <option value="friends">Friends (Your connections only)</option>
+                      <option value="only_me">Only Me (Private to you)</option>
                     </select>
                   </div>
                 </div>
@@ -441,9 +542,9 @@ export function SettingsView({
                       value={settings.who_can_comment}
                       onChange={e => updateSettingField('who_can_comment', e.target.value as any)}
                     >
-                      <option value="public">🌐 Public (Everyone)</option>
-                      <option value="friends">👥 Friends</option>
-                      <option value="mentioned">🏷️ Profiles you mention</option>
+                      <option value="public">Public (Everyone)</option>
+                      <option value="friends">Friends</option>
+                      <option value="mentioned">Profiles you mention</option>
                     </select>
                   </div>
                 </div>
@@ -460,9 +561,9 @@ export function SettingsView({
                       value={settings.who_can_tag}
                       onChange={e => updateSettingField('who_can_tag', e.target.value as any)}
                     >
-                      <option value="everyone">🌐 Everyone</option>
-                      <option value="friends">👥 Friends only</option>
-                      <option value="review">🛡️ Tag Review (Approve before showing)</option>
+                      <option value="everyone">Everyone</option>
+                      <option value="friends">Friends only</option>
+                      <option value="review">Tag Review (Approve before showing)</option>
                     </select>
                   </div>
                 </div>
@@ -479,8 +580,8 @@ export function SettingsView({
                       value={settings.who_can_send_friend_requests}
                       onChange={e => updateSettingField('who_can_send_friend_requests', e.target.value as any)}
                     >
-                      <option value="everyone">🌐 Everyone</option>
-                      <option value="friends_of_friends">👥 Friends of Friends</option>
+                      <option value="everyone">Everyone</option>
+                      <option value="friends_of_friends">Friends of Friends</option>
                     </select>
                   </div>
                 </div>
@@ -497,9 +598,9 @@ export function SettingsView({
                       value={settings.who_can_see_friends_list}
                       onChange={e => updateSettingField('who_can_see_friends_list', e.target.value as any)}
                     >
-                      <option value="public">🌐 Public</option>
-                      <option value="friends">👥 Friends</option>
-                      <option value="only_me">🔒 Only Me</option>
+                      <option value="public">Public</option>
+                      <option value="friends">Friends</option>
+                      <option value="only_me">Only Me</option>
                     </select>
                   </div>
                 </div>
@@ -517,7 +618,9 @@ export function SettingsView({
 
               <div className="fb-security-actions-card">
                 <div className="fb-security-status">
-                  <div className="fb-security-badge-icon">🛡️</div>
+                  <div className="fb-security-badge-icon flex items-center justify-center">
+                    <ShieldIcon className="w-5 h-5 text-blue-600" />
+                  </div>
                   <div>
                     <strong>Two-Factor Authentication (2FA)</strong>
                     <p>Protect your account with extra security steps on unrecognized logins.</p>
@@ -545,8 +648,12 @@ export function SettingsView({
                   <div className="fb-sessions-list">
                     {sessions.map(sess => (
                       <div key={sess.id} className={`fb-session-item ${sess.is_current ? 'current' : ''}`}>
-                        <div className="fb-session-icon">
-                          {sess.device.toLowerCase().includes('phone') || sess.device.toLowerCase().includes('iphone') ? '📱' : '💻'}
+                        <div className="fb-session-icon flex items-center justify-center">
+                          {sess.device.toLowerCase().includes('phone') || sess.device.toLowerCase().includes('iphone') ? (
+                            <SmartphoneIcon className="w-5 h-5 text-slate-500" />
+                          ) : (
+                            <LaptopIcon className="w-5 h-5 text-slate-500" />
+                          )}
                         </div>
                         <div className="fb-session-details">
                           <div className="fb-session-title">
@@ -596,7 +703,7 @@ export function SettingsView({
                   {activities.map(item => (
                     <div key={item.id} className="fb-activity-entry">
                       <div className="fb-activity-icon">
-                        {item.type === 'post' ? '📝' : item.type === 'comment' ? '💬' : '👍'}
+                        {item.type === 'post' ? <EditIcon className="w-4 h-4 text-blue-500" /> : item.type === 'comment' ? <MessageIcon className="w-4 h-4 text-emerald-500" /> : <ThumbsUpIcon className="w-4 h-4 text-amber-500" />}
                       </div>
                       <div className="fb-activity-content">
                         <strong>{item.action}</strong>
@@ -621,7 +728,7 @@ export function SettingsView({
                 <div className="fb-settings-empty">Loading trash items...</div>
               ) : trashItems.length === 0 ? (
                 <div className="fb-settings-empty">
-                  <div className="fb-empty-trash-icon">🗑️</div>
+                  <div className="fb-empty-trash-icon flex items-center justify-center"><TrashIcon className="w-10 h-10 text-slate-400" /></div>
                   <strong>Your Trash is empty</strong>
                   <p>When you delete posts, they'll show up here with a 30-day restore guarantee.</p>
                 </div>
@@ -633,7 +740,7 @@ export function SettingsView({
                       <div key={post.id} className="fb-trash-card">
                         <div className="fb-trash-meta">
                           <div className="fb-trash-badge">
-                            ⏳ {daysLeft} days left before permanent deletion
+                            <span className="inline-flex items-center gap-1"><ClockIcon className="w-3.5 h-3.5" /> {daysLeft} days left before permanent deletion</span>
                           </div>
                           <h4>{post.title}</h4>
                           {post.content && <p>{post.content.slice(0, 150)}...</p>}
@@ -676,7 +783,7 @@ export function SettingsView({
                 <div className="fb-settings-empty">Loading archived posts...</div>
               ) : archiveItems.length === 0 ? (
                 <div className="fb-settings-empty">
-                  <div className="fb-empty-trash-icon">📦</div>
+                  <div className="fb-empty-trash-icon flex items-center justify-center"><ArchiveIcon className="w-10 h-10 text-slate-400" /></div>
                   <strong>No archived posts</strong>
                   <p>You can archive any post from the 3-dot options menu to preserve it privately.</p>
                 </div>
@@ -686,7 +793,7 @@ export function SettingsView({
                     <div key={post.id} className="fb-trash-card">
                       <div className="fb-trash-meta">
                         <div className="fb-trash-badge" style={{ background: '#f3f4f6', color: '#4b5563' }}>
-                          🔒 Archived (Private)
+                          <span className="inline-flex items-center gap-1"><LockIcon className="w-3.5 h-3.5" /> Archived (Private)</span>
                         </div>
                         <h4>{post.title}</h4>
                         {post.content && <p>{post.content.slice(0, 150)}...</p>}
@@ -734,7 +841,7 @@ export function SettingsView({
                 <div className="fb-settings-empty">Loading saved posts...</div>
               ) : savedPosts.length === 0 ? (
                 <div className="fb-settings-empty">
-                  <div className="fb-empty-trash-icon">🔖</div>
+                  <div className="fb-empty-trash-icon flex items-center justify-center"><BookmarkIcon className="w-10 h-10 text-slate-400" /></div>
                   <strong>No saved items yet</strong>
                   <p>Click "Save post" from any post's options menu to organize items into collections.</p>
                 </div>
@@ -744,7 +851,7 @@ export function SettingsView({
                     <div key={post.id} className="fb-trash-card">
                       <div className="fb-trash-meta">
                         <div className="fb-trash-badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>
-                          📁 Favorites
+                          <span className="inline-flex items-center gap-1"><FolderIcon className="w-3.5 h-3.5" /> Favorites</span>
                         </div>
                         <h4>{post.title}</h4>
                         {post.content && <p>{post.content.slice(0, 150)}...</p>}
@@ -835,14 +942,14 @@ export function SettingsView({
                       className={`fb-theme-pill ${theme === 'light' ? 'active' : ''}`}
                       onClick={() => onThemeChange('light')}
                     >
-                      ☀️ Light
+                      <span className="inline-flex items-center gap-1"><SunIcon className="w-3.5 h-3.5" /> Light</span>
                     </button>
                     <button
                       type="button"
                       className={`fb-theme-pill ${theme === 'dark' ? 'active' : ''}`}
                       onClick={() => onThemeChange('dark')}
                     >
-                      🌙 Dark
+                      <span className="inline-flex items-center gap-1"><MoonIcon className="w-3.5 h-3.5" /> Dark</span>
                     </button>
                   </div>
                 </div>

@@ -35,7 +35,7 @@ export function MarketingModal({
   const [flashSaleHours, setFlashSaleHours] = useState(24)
 
   // Email campaign state
-  const [emailSubject, setEmailSubject] = useState('🔥 Flash Weekend Sale: Up to 25% Off Storewide!')
+  const [emailSubject, setEmailSubject] = useState('Flash Weekend Sale: Up to 25% Off Storewide!')
   const [emailStatus, setEmailStatus] = useState('')
 
   function handleCreateCoupon(e: React.FormEvent) {
@@ -55,7 +55,7 @@ export function MarketingModal({
   function handleSendBroadcast() {
     setEmailStatus('Broadcasting campaign to 1,420 registered shoppers...')
     setTimeout(() => {
-      setEmailStatus('✓ Campaign delivered to 1,420 customer inboxes with 48.2% open rate!')
+      setEmailStatus('Campaign delivered to 1,420 customer inboxes with 48.2% open rate!')
     }, 1200)
   }
 
@@ -80,8 +80,12 @@ export function MarketingModal({
             type="button"
             onClick={onClose}
             className="rounded-full p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            aria-label="Close"
           >
-            ✕
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </div>
 
@@ -94,7 +98,7 @@ export function MarketingModal({
               activeTab === 'coupons' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }`}
           >
-            🎟️ Discount Coupons
+            Discount Coupons
           </button>
           <button
             type="button"
@@ -103,7 +107,7 @@ export function MarketingModal({
               activeTab === 'flash' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }`}
           >
-            ⚡ Flash Sale
+            Flash Sale
           </button>
           <button
             type="button"
@@ -112,7 +116,7 @@ export function MarketingModal({
               activeTab === 'email' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
             }`}
           >
-            📧 Email Broadcast
+            Email Broadcast
           </button>
         </div>
 
@@ -215,8 +219,12 @@ export function MarketingModal({
                       onClick={() => onDeleteCoupon(c.id)}
                       className="p-1 text-slate-400 hover:text-rose-600 transition"
                       title="Delete coupon"
+                      aria-label="Delete coupon"
                     >
-                      🗑
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                      </svg>
                     </button>
                   </div>
                 </div>
@@ -230,7 +238,12 @@ export function MarketingModal({
           <div className="flex-1 overflow-y-auto space-y-4 pr-1 py-1 text-xs">
             <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-amber-900 dark:text-amber-200">⚡ Live Flash Sale Countdown Banner</span>
+                <span className="font-bold text-amber-900 dark:text-amber-200 inline-flex items-center gap-1.5">
+                  <svg className="w-4 h-4 text-amber-500 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                  </svg>
+                  Live Flash Sale Countdown Banner
+                </span>
                 <input
                   type="checkbox"
                   checked={flashSaleActive}
@@ -280,9 +293,13 @@ export function MarketingModal({
               <button
                 type="button"
                 onClick={handleSendBroadcast}
-                className="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition shadow-xs"
+                className="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition shadow-xs flex items-center justify-center gap-1.5"
               >
-                🚀 Send Campaign Now
+                <svg className="w-4 h-4 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="22" y1="2" x2="11" y2="13" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
+                Send Campaign Now
               </button>
               {emailStatus && (
                 <p className="text-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-2">

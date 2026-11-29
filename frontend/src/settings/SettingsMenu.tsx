@@ -215,7 +215,11 @@ export function SettingsMenu({
                         <strong>Light</strong>
                         <small>Bright and clear</small>
                       </span>
-                      {theme === 'light' && <b>✓</b>}
+                      {theme === 'light' && (
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      )}
                     </button>
                     <button
                       className={`theme-choice ${theme === 'dark' ? 'theme-choice-selected' : ''}`}
@@ -230,7 +234,11 @@ export function SettingsMenu({
                         <strong>Dark</strong>
                         <small>Easy on the eyes</small>
                       </span>
-                      {theme === 'dark' && <b>✓</b>}
+                      {theme === 'dark' && (
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      )}
                     </button>
                   </div>
                 </>

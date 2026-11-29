@@ -374,6 +374,10 @@ export default function App() {
             onUserUpdated={setUser}
             onBackToFeed={() => setCurrentView('feed')}
             onOpenChat={() => setCurrentView('chat')}
+            onOpenProfile={(username) => {
+              setProfileUsername(username)
+              setCurrentView('profile')
+            }}
           />
         ) : (
           <ChatHome

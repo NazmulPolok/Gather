@@ -172,12 +172,12 @@ export type Message = {
 
 export type NotificationItem = {
   id: number
-  group_id: number
-  group_name: string
+  group_id: number | null
+  group_name: string | null
   actor_id: number
   actor_name: string
   actor_username: string
-  notification_type: 'join_request' | 'message' | 'mention'
+  notification_type: 'join_request' | 'message' | 'mention' | 'friend_request' | 'friend_accepted'
   resolution: 'accepted' | 'declined' | null
   message_id: number | null
   read_at: string | null
@@ -295,6 +295,34 @@ export type ActivityItem = {
   action: string
   timestamp: string
   target_id: number
+}
+
+export interface FriendRequestItem {
+  id: number
+  user_id: number
+  username: string
+  name: string
+  avatar_url?: string | null
+  status: string
+  created_at: string
+  direction: 'incoming' | 'outgoing'
+}
+
+export interface FriendStatusResponse {
+  target_user_id: number
+  status: 'none' | 'pending_sent' | 'pending_received' | 'friends' | 'blocked'
+  request_id?: number | null
+}
+
+export interface UserSearchResult {
+  id: number
+  username: string
+  first_name: string
+  last_name: string
+  nickname?: string | null
+  avatar_url?: string | null
+  friend_status: 'none' | 'pending_sent' | 'pending_received' | 'friends' | 'blocked'
+  request_id?: number | null
 }
 
 export interface ApiShop {
@@ -751,4 +779,30 @@ export const api = {
     request<ApiMerchantOrder>(`/api/shop/merchant/orders/${orderId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }, token),
   getMerchantAnalytics: (token: string) =>
     request<ApiMerchantAnalytics>('/api/shop/merchant/analytics', {}, token),
+
+  // Friends & Friend Requests APIs
+  sendFriendRequest: (token: string, targetUserId: number) =>
+    request<FriendStatusResponse>(`/api/friends/request/${targetUserId}`, { method: 'POST' }, token),
+  acceptFriendRequest: (token: string, targetUserId: number) =>
+    request<FriendStatusResponse>(`/api/friends/accept/${targetUserId}`, { method: 'POST' }, token),
+  declineFriendRequest: (token: string, targetUserId: number) =>
+    request<FriendStatusResponse>(`/api/friends/decline/${targetUserId}`, { method: 'POST' }, token),
+  cancelFriendRequest: (token: string, targetUserId: number) =>
+    request<FriendStatusResponse>(`/api/friends/cancel/${targetUserId}`, { method: 'DELETE' }, token),
+  getFriendRequests: (token: string) =>
+    request<FriendRequestItem[]>('/api/friends/requests', {}, token),
+  getFriendsList: (token: string) =>
+    request<AuthUser[]>('/api/friends', {}, token),
+  getFriendStatus: (token: string, targetUserId: number) =>
+    request<FriendStatusResponse>(`/api/friends/status/${targetUserId}`, {}, token),
+  unfriendUser: (token: string, targetUserId: number) =>
+    request<FriendStatusResponse>(`/api/friends/unfriend/${targetUserId}`, { method: 'POST' }, token),
+  blockUser: (token: string, targetUserId: number) =>
+    request<FriendStatusResponse>(`/api/friends/block/${targetUserId}`, { method: 'POST' }, token),
+  unblockUser: (token: string, targetUserId: number) =>
+    request<FriendStatusResponse>(`/api/friends/unblock/${targetUserId}`, { method: 'POST' }, token),
+  getUserFriends: (token: string, identifier: string | number) =>
+    request<AuthUser[]>(`/api/friends/user/${identifier}`, {}, token),
+  searchUsers: (token: string, query: string, limit: number = 20) =>
+    request<UserSearchResult[]>(`/api/friends/search-users?q=${encodeURIComponent(query)}&limit=${limit}`, {}, token),
 }

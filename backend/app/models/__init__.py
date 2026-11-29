@@ -1,5 +1,6 @@
 from app.models.community import Community, CommunityMember
 from app.models.e2ee import CallSession, UserE2EEKey
+from app.models.friendship import Friendship
 from app.models.group import Group
 from app.models.membership import Membership
 from app.models.message import Message
@@ -14,6 +15,7 @@ __all__ = [
     "CallSession",
     "Community",
     "CommunityMember",
+    "Friendship",
     "Group",
     "Membership",
     "Message",

@@ -153,13 +153,22 @@ export function SafetyNumberModal({
           <button
             type="button"
             onClick={toggleVerified}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition flex items-center gap-1 ${
               isVerified
                 ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                 : 'bg-blue-600 text-white hover:bg-blue-700'
             }`}
           >
-            {isVerified ? 'Verified ✓' : 'Mark Verified'}
+            {isVerified ? (
+              <>
+                Verified
+                <svg className="w-3.5 h-3.5 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </>
+            ) : (
+              'Mark Verified'
+            )}
           </button>
         </div>
       </div>

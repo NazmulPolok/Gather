@@ -26,7 +26,7 @@ def list_notifications(
     actor = aliased(User)
     rows = db.execute(
         select(Notification, Group.name, actor.first_name, actor.last_name, actor.username, Message.is_anonymous)
-        .join(Group, Group.id == Notification.group_id)
+        .outerjoin(Group, Group.id == Notification.group_id)
         .join(actor, actor.id == Notification.actor_id)
         .outerjoin(Message, Message.id == Notification.message_id)
         .where(Notification.user_id == user.id)
@@ -53,7 +53,7 @@ def list_notifications(
             NotificationItem(
                 id=notification.id,
                 group_id=notification.group_id,
-                group_name=group_name,
+                group_name=group_name or ("Friend Request" if notification.notification_type in ("friend_request", "friend_accepted") else "Gather Space"),
                 actor_id=act_id,
                 actor_name=act_name,
                 actor_username=act_uname,
@@ -78,14 +78,50 @@ def respond_to_join_request(
         select(Notification).where(
             Notification.id == notification_id,
             Notification.user_id == user.id,
-            Notification.notification_type == "join_request",
+            Notification.notification_type.in_(["join_request", "friend_request"]),
         )
     )
     if notification is None:
-        raise HTTPException(status_code=404, detail="Join request notification not found")
-    admin_membership(db, notification.group_id, user.id)
+        raise HTTPException(status_code=404, detail="Request notification not found")
+
     if notification.resolution is not None:
         return {"status": notification.resolution}
+
+    resolution = "accepted" if payload.action == "accept" else "declined"
+
+    if notification.notification_type == "friend_request":
+        from app.models.friendship import Friendship
+        friendship = db.scalar(
+            select(Friendship).where(
+                Friendship.requester_id == notification.actor_id,
+                Friendship.addressee_id == user.id,
+            )
+        )
+        if friendship:
+            friendship.status = resolution
+
+        notification.resolution = resolution
+        notification.read_at = datetime.now(timezone.utc)
+
+        if resolution == "accepted":
+            accepted_notif = Notification(
+                user_id=notification.actor_id,
+                actor_id=user.id,
+                notification_type="friend_accepted",
+                resolution="accepted",
+            )
+            db.add(accepted_notif)
+
+        db.commit()
+        return {"status": resolution}
+
+    if notification.group_id is None:
+        notification.resolution = resolution
+        notification.read_at = datetime.now(timezone.utc)
+        db.commit()
+        return {"status": resolution}
+
+    admin_membership(db, notification.group_id, user.id)
 
     membership = db.scalar(
         select(Membership).where(
@@ -97,7 +133,6 @@ def respond_to_join_request(
     if membership is None:
         raise HTTPException(status_code=409, detail="This join request is no longer pending")
 
-    resolution = "accepted" if payload.action == "accept" else "declined"
     membership.status = "active" if payload.action == "accept" else "rejected"
     db.execute(
         update(Notification)

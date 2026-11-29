@@ -15,6 +15,7 @@ from app.core.media import (
 )
 from app.db.session import get_db
 from app.models.community import Community, CommunityMember
+from app.models.notification import Notification
 from app.models.post import Post, PostComment, PostReaction
 from app.models.settings import PostInteraction, SavedPost, UserSettings
 from app.models.user import User
@@ -333,6 +334,17 @@ def join_community(
             role=new_role,
         )
         db.add(member)
+        if new_role == "pending" and community.created_by_id and community.created_by_id != user.id:
+            db.add(
+                Notification(
+                    user_id=community.created_by_id,
+                    actor_id=user.id,
+                    group_id=community.group_id,
+                    notification_type="join_request",
+                    resolution=None,
+                )
+            )
+            cache.delete_pattern("gather:notifications:*")
         db.commit()
         cache.delete_pattern("gather:communities:*")
         invalidate_feed()
@@ -419,6 +431,17 @@ def approve_join_request(
         raise HTTPException(status_code=404, detail="Join request not found.")
 
     membership.role = "member"
+    # Resolve pending notification for the admin
+    pending_notifs = db.scalars(
+        select(Notification).where(
+            Notification.user_id == user.id,
+            Notification.actor_id == target_user_id,
+            Notification.notification_type == "join_request",
+        )
+    ).all()
+    for n in pending_notifs:
+        n.resolution = "accepted"
+        n.read_at = datetime.now(timezone.utc)
     db.commit()
     cache.delete_pattern("gather:communities:*")
     invalidate_feed()
@@ -455,6 +478,17 @@ def reject_join_request(
     )
     if membership:
         db.delete(membership)
+        # Resolve pending notification for the admin
+        pending_notifs = db.scalars(
+            select(Notification).where(
+                Notification.user_id == user.id,
+                Notification.actor_id == target_user_id,
+                Notification.notification_type == "join_request",
+            )
+        ).all()
+        for n in pending_notifs:
+            n.resolution = "declined"
+            n.read_at = datetime.now(timezone.utc)
         db.commit()
         cache.delete_pattern("gather:communities:*")
         invalidate_feed()

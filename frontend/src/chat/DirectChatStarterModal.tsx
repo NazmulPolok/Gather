@@ -25,8 +25,13 @@ export function DirectChatStarterModal({
     async function loadUsers() {
       setLoading(true)
       try {
-        const list = await api.getUserRecommendations(token, 20)
-        setUsers(list.filter(u => u.id !== currentUser.id))
+        const friends = await api.getFriendsList(token)
+        if (friends && friends.length > 0) {
+          setUsers(friends.filter(u => u.id !== currentUser.id))
+        } else {
+          const list = await api.getUserRecommendations(token, 20)
+          setUsers(list.filter(u => u.id !== currentUser.id))
+        }
       } catch (err) {
         console.warn('Could not load user list:', err)
       } finally {

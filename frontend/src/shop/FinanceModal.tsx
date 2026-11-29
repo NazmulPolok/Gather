@@ -27,7 +27,7 @@ export function FinanceModal({ netRevenue, onClose }: FinanceModalProps) {
       return
     }
     setBalance(b => b - payoutAmount)
-    setPayoutStatus(`✓ Payout request of $${payoutAmount.toFixed(2)} submitted! Funds will arrive in ${bankName} within 24 hours.`)
+    setPayoutStatus(`Payout request of $${payoutAmount.toFixed(2)} submitted! Funds will arrive in ${bankName} within 24 hours.`)
   }
 
   return (
@@ -52,7 +52,10 @@ export function FinanceModal({ netRevenue, onClose }: FinanceModalProps) {
             onClick={onClose}
             className="rounded-full p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
           >
-            ✕
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </div>
 

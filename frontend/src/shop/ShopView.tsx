@@ -20,6 +20,58 @@ import { B2CLoyaltyModal } from './B2CLoyaltyModal'
 import { SubscriptionModal } from './SubscriptionModal'
 
 // --- Professional SVG Icons (Clean Vector Outlines) ---
+function IconPalette({ size = 16, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+      <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+      <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+      <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+      <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.563-2.512 5.563-5.563C22 6.5 17.5 2 12 2Z" />
+    </svg>
+  )
+}
+
+function IconUsers({ size = 16, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </svg>
+  )
+}
+
+function IconMegaphone({ size = 16, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="m3 11 18-5v12L3 13v-2Z" />
+      <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
+    </svg>
+  )
+}
+
+function IconRocket({ size = 16, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" />
+      <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" />
+      <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+      <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+    </svg>
+  )
+}
+
+function IconTag({ size = 16, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z" />
+      <circle cx="7" cy="7" r=".5" fill="currentColor" />
+    </svg>
+  )
+}
+
 function IconSearch({ size = 16, className = '' }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -538,7 +590,7 @@ export function ShopView({
       subdomain: 'gather-store',
       announcementBar: {
         enabled: true,
-        text: '⚡ Free express delivery on orders over $50 | Use code FREESHIP',
+        text: 'Free express delivery on orders over $50 | Use code FREESHIP',
       },
       heroBanner: {
         heading: 'Handcrafted Goods & Modern Essentials',
@@ -1760,7 +1812,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'builder' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('builder')}
             >
-              <span>🎨</span>
+              <IconPalette size={15} />
               <span>Store Builder & Themes</span>
             </button>
             <button
@@ -1768,7 +1820,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'customers' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('customers')}
             >
-              <span>👥</span>
+              <IconUsers size={15} />
               <span>Customers & Segments</span>
             </button>
             <button
@@ -1776,7 +1828,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'marketing' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('marketing')}
             >
-              <span>📣</span>
+              <IconMegaphone size={15} />
               <span>Marketing & Coupons</span>
               <span className="merchant-subtab-badge">{coupons.filter(c => c.isActive).length}</span>
             </button>
@@ -1785,7 +1837,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'delivery' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('delivery')}
             >
-              <span>🚚</span>
+              <IconTruck size={15} />
               <span>Couriers & Delivery</span>
             </button>
             <button
@@ -1793,7 +1845,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'finance' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('finance')}
             >
-              <span>💳</span>
+              <IconCard size={15} />
               <span>Finances & Payouts</span>
             </button>
             <button
@@ -1801,7 +1853,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'staff' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('staff')}
             >
-              <span>🛡️</span>
+              <IconShieldCheck size={15} />
               <span>Staff & Roles</span>
               <span className="merchant-subtab-badge secondary">{staffList.length}</span>
             </button>
@@ -1810,7 +1862,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'apps' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('apps')}
             >
-              <span>🧩</span>
+              <IconPackage size={15} />
               <span>App Store</span>
               <span className="merchant-subtab-badge">{installedApps.length}</span>
             </button>
@@ -1819,7 +1871,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'developer' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('developer')}
             >
-              <span>⚡</span>
+              <IconBolt size={15} />
               <span>Developer & Webhooks</span>
             </button>
             <button
@@ -1827,7 +1879,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'loyalty' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('loyalty')}
             >
-              <span>⭐</span>
+              <IconStar size={15} />
               <span>B2C Loyalty & VIP</span>
             </button>
             <button
@@ -1835,7 +1887,7 @@ export function ShopView({
               className={`merchant-subtab-btn ${merchantSubTab === 'subscription' ? 'active' : ''}`}
               onClick={() => setMerchantSubTab('subscription')}
             >
-              <span>🚀</span>
+              <IconRocket size={15} />
               <span>SaaS Plan ({saasPlan.toUpperCase()})</span>
             </button>
             <button
@@ -2230,7 +2282,7 @@ export function ShopView({
                           title="Click to set position to Processing"
                         >
                           <div className="stepper-dot">
-                            {order.status === 'On the Way' || order.status === 'Delivered' ? '✓' : '1'}
+                            {order.status === 'On the Way' || order.status === 'Delivered' ? <IconCheckSuccess size={12} /> : '1'}
                           </div>
                           <div className="stepper-label">
                             <strong>Processing</strong>
@@ -2246,7 +2298,7 @@ export function ShopView({
                           title="Click to set position to On the Way"
                         >
                           <div className="stepper-dot">
-                            {order.status === 'Delivered' ? '✓' : '2'}
+                            {order.status === 'Delivered' ? <IconCheckSuccess size={12} /> : '2'}
                           </div>
                           <div className="stepper-label">
                             <strong>On the Way</strong>
@@ -2262,7 +2314,7 @@ export function ShopView({
                           title="Click to set position to Delivered"
                         >
                           <div className="stepper-dot">
-                            {order.status === 'Delivered' ? '✓' : '3'}
+                            {order.status === 'Delivered' ? <IconCheckSuccess size={12} /> : '3'}
                           </div>
                           <div className="stepper-label">
                             <strong>Delivered</strong>
@@ -2347,7 +2399,7 @@ export function ShopView({
                             style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                             onClick={() => setActiveInvoiceOrder(order)}
                           >
-                            <span>🧾</span> Print Invoice (PDF)
+                            <IconPackage size={14} /> Print Invoice (PDF)
                           </button>
                           <button
                             type="button"
@@ -2363,7 +2415,7 @@ export function ShopView({
                               })
                             }
                           >
-                            <span>🚚</span> Courier Tracking
+                            <IconTruck size={14} /> Courier Tracking
                           </button>
                         </div>
 
@@ -2386,7 +2438,7 @@ export function ShopView({
                             onClick={() => handleUpdateOrderStatus(order.id, 'Delivered')}
                           >
                             <IconCheckSuccess size={15} />
-                            <span>Confirm Delivery to Customer ✓</span>
+                            <span>Confirm Delivery to Customer</span>
                           </button>
                         )}
                         {order.status === 'Delivered' && (
@@ -2558,7 +2610,7 @@ export function ShopView({
                   onClick={() => setShowStoreBuilderModal(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <span>🎨</span> Open Visual Editor
+                  <IconPalette size={14} /> Open Visual Editor
                 </button>
               </div>
 
@@ -2620,22 +2672,22 @@ export function ShopView({
 
               <div className="merchant-kpi-grid" style={{ marginBottom: '20px' }}>
                 <div className="merchant-kpi-card" style={{ padding: '16px' }}>
-                  <span className="kpi-label">👑 VIP Shoppers</span>
+                  <span className="kpi-label">VIP Shoppers</span>
                   <strong className="kpi-value">4 Shoppers</strong>
                   <small className="kpi-helper">Spent &gt; $500 total</small>
                 </div>
                 <div className="merchant-kpi-card" style={{ padding: '16px' }}>
-                  <span className="kpi-label">🔁 Repeat Buyers</span>
+                  <span className="kpi-label">Repeat Buyers</span>
                   <strong className="kpi-value">9 Shoppers</strong>
                   <small className="kpi-helper">2+ completed purchases</small>
                 </div>
                 <div className="merchant-kpi-card" style={{ padding: '16px' }}>
-                  <span className="kpi-label">✨ New Customers</span>
+                  <span className="kpi-label">New Customers</span>
                   <strong className="kpi-value">18 Shoppers</strong>
                   <small className="kpi-helper">First order this month</small>
                 </div>
                 <div className="merchant-kpi-card" style={{ padding: '16px' }}>
-                  <span className="kpi-label">💰 Average LTV</span>
+                  <span className="kpi-label">Average LTV</span>
                   <strong className="kpi-value">$184.20</strong>
                   <small className="kpi-helper">Per customer lifetime</small>
                 </div>
@@ -2657,7 +2709,7 @@ export function ShopView({
                     <tr>
                       <td><strong>Sarah Jenkins</strong></td>
                       <td>sarah.j@gmail.com</td>
-                      <td><span className="merchant-subtab-badge" style={{ background: '#fef3c7', color: '#b45309' }}>👑 VIP Shopper</span></td>
+                      <td><span className="merchant-subtab-badge" style={{ background: '#fef3c7', color: '#b45309' }}>VIP Shopper</span></td>
                       <td>6 orders</td>
                       <td><strong style={{ color: '#10b981' }}>$640.00</strong></td>
                       <td>Yesterday</td>
@@ -2665,7 +2717,7 @@ export function ShopView({
                     <tr>
                       <td><strong>David Chen</strong></td>
                       <td>d.chen@techmail.com</td>
-                      <td><span className="merchant-subtab-badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>🔁 Repeat Buyer</span></td>
+                      <td><span className="merchant-subtab-badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>Repeat Buyer</span></td>
                       <td>3 orders</td>
                       <td><strong style={{ color: '#10b981' }}>$320.50</strong></td>
                       <td>3 days ago</td>
@@ -2673,7 +2725,7 @@ export function ShopView({
                     <tr>
                       <td><strong>Emma Watson</strong></td>
                       <td>emma.w@outlook.com</td>
-                      <td><span className="merchant-subtab-badge" style={{ background: '#ecfdf5', color: '#047857' }}>✨ New Customer</span></td>
+                      <td><span className="merchant-subtab-badge" style={{ background: '#ecfdf5', color: '#047857' }}>New Customer</span></td>
                       <td>1 order</td>
                       <td><strong style={{ color: '#10b981' }}>$89.99</strong></td>
                       <td>Today</td>
@@ -2700,7 +2752,7 @@ export function ShopView({
                   onClick={() => setShowMarketingModal(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <span>📣</span> Open Marketing Suite
+                  <IconMegaphone size={14} /> Open Marketing Suite
                 </button>
               </div>
 
@@ -2708,7 +2760,7 @@ export function ShopView({
                 {coupons.map(coupon => (
                   <div key={coupon.id} style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px', position: 'relative' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                      <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.05em', color: '#2563eb' }}>🏷️ {coupon.code}</span>
+                      <span style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.05em', color: '#2563eb' }}>{coupon.code}</span>
                       <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: coupon.isActive ? '#ecfdf5' : '#fef2f2', color: coupon.isActive ? '#059669' : '#dc2626' }}>
                         {coupon.isActive ? '● Active' : '● Paused'}
                       </span>
@@ -2721,7 +2773,7 @@ export function ShopView({
               </div>
 
               <div style={{ padding: '20px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
-                <h4 style={{ margin: '0 0 8px 0', fontSize: '15px' }}>⚡ 24-Hour Flash Sale Countdown Timer</h4>
+                <h4 style={{ margin: '0 0 8px 0', fontSize: '15px' }}>24-Hour Flash Sale Countdown Timer</h4>
                 <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: 'var(--muted)' }}>Active on store banner: Ends in 14 hours, 28 minutes. 15% storewide markdown.</p>
                 <button
                   type="button"
@@ -2755,7 +2807,7 @@ export function ShopView({
                   })}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <span>🚚</span> Test Live Courier Tracking
+                  <IconTruck size={14} /> Test Live Courier Tracking
                 </button>
               </div>
 
@@ -2815,7 +2867,7 @@ export function ShopView({
                   onClick={() => setShowFinanceModal(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <span>💳</span> Request Payout / View Ledger
+                  <IconCard size={14} /> Request Payout / View Ledger
                 </button>
               </div>
 
@@ -2855,7 +2907,7 @@ export function ShopView({
                   onClick={() => setShowStaffModal(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <span>🛡️</span> Invite & Manage Staff
+                  <IconShieldCheck size={14} /> Invite & Manage Staff
                 </button>
               </div>
 
@@ -2896,7 +2948,7 @@ export function ShopView({
                   onClick={() => setShowAppStoreModal(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <span>🧩</span> Browse App Store
+                  <IconPackage size={14} /> Browse App Store
                 </button>
               </div>
 
@@ -2954,7 +3006,7 @@ export function ShopView({
                   onClick={() => setShowDeveloperModal(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <span>⚡</span> Open Webhooks Console
+                  <IconBolt size={14} /> Open Webhooks Console
                 </button>
               </div>
 
@@ -2972,7 +3024,7 @@ export function ShopView({
                     className="button button-secondary"
                     onClick={() => {
                       navigator.clipboard.writeText('sk_live_gat_9824192847192837491')
-                      setNotice('API Key copied to clipboard! 📋')
+                      setNotice('API Key copied to clipboard!')
                     }}
                   >
                     Copy Key
@@ -3037,22 +3089,22 @@ export function ShopView({
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
                 <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
-                  <strong style={{ fontSize: '16px' }}>🥉 Bronze Member</strong>
+                  <strong style={{ fontSize: '16px' }}>Bronze Member</strong>
                   <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '4px 0 8px 0' }}>1 Point per $1 spent</p>
                   <span style={{ fontSize: '11px', color: '#2563eb' }}>Entry level for all shoppers</span>
                 </div>
                 <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
-                  <strong style={{ fontSize: '16px' }}>🥈 Silver Member</strong>
+                  <strong style={{ fontSize: '16px' }}>Silver Member</strong>
                   <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '4px 0 8px 0' }}>1.25 Points per $1 spent</p>
                   <span style={{ fontSize: '11px', color: '#2563eb' }}>Spend &gt; $100 / Free shipping perks</span>
                 </div>
                 <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
-                  <strong style={{ fontSize: '16px' }}>🥇 Gold Member</strong>
+                  <strong style={{ fontSize: '16px' }}>Gold Member</strong>
                   <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '4px 0 8px 0' }}>1.5 Points per $1 spent</p>
                   <span style={{ fontSize: '11px', color: '#2563eb' }}>Spend &gt; $250 / 5% cash rebate</span>
                 </div>
                 <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
-                  <strong style={{ fontSize: '16px' }}>💎 Platinum VIP</strong>
+                  <strong style={{ fontSize: '16px' }}>Platinum VIP</strong>
                   <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '4px 0 8px 0' }}>2 Points per $1 spent</p>
                   <span style={{ fontSize: '11px', color: '#2563eb' }}>Spend &gt; $500 / Concierge delivery</span>
                 </div>
@@ -3076,7 +3128,7 @@ export function ShopView({
                   onClick={() => setShowSubscriptionModal(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <span>🚀</span> Switch Plan
+                  <IconRocket size={14} /> Switch Plan
                 </button>
               </div>
 
@@ -3308,7 +3360,7 @@ export function ShopView({
                         style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                         onClick={() => setActiveInvoiceOrder(order)}
                       >
-                        <span>🧾</span> View Commercial Invoice
+                        <IconPackage size={14} /> View Commercial Invoice
                       </button>
                       <button
                         type="button"
@@ -3324,7 +3376,7 @@ export function ShopView({
                           })
                         }
                       >
-                        <span>🚚</span> Track Courier Delivery
+                        <IconTruck size={14} /> Track Courier Delivery
                       </button>
                     </div>
                   </div>
@@ -4175,7 +4227,7 @@ export function ShopView({
                   <div style={{ padding: '14px', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: '14px', marginBottom: '16px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                       <span style={{ fontSize: '13px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span>🏷️</span> Discount Promo Code
+                        <IconTag size={14} /> Discount Promo Code
                       </span>
                       {appliedCoupon && (
                         <button
@@ -4212,7 +4264,7 @@ export function ShopView({
 
                     {appliedCoupon && (
                       <div style={{ marginTop: '8px', padding: '6px 10px', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '8px', color: '#047857', fontSize: '12px', fontWeight: 600 }}>
-                        🎉 Promo Code <strong>{appliedCoupon.code}</strong> applied: -${discountAmount.toFixed(2)} off your order!
+                        Promo Code <strong>{appliedCoupon.code}</strong> applied: -${discountAmount.toFixed(2)} off your order!
                       </div>
                     )}
                   </div>
@@ -4293,7 +4345,7 @@ export function ShopView({
                     onClick={() => setActiveInvoiceOrder(lastPlacedOrder)}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                   >
-                    <span>🧾</span> Print Commercial Invoice
+                    <IconPackage size={14} /> Print Commercial Invoice
                   </button>
                   <button
                     type="button"
@@ -4307,7 +4359,7 @@ export function ShopView({
                     })}
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                   >
-                    <span>🚚</span> Track Courier Delivery
+                    <IconTruck size={14} /> Track Courier Delivery
                   </button>
                 </div>
 
@@ -4418,7 +4470,7 @@ export function ShopView({
                             <span className={`stock-tag ${p.inStock ? 'in-stock' : 'out-of-stock'}`}>
                               {p.inStock ? '● In Stock' : '○ Out of Stock'}
                             </span>
-                            <span className="kpi-rating-badge">★ {p.rating.toFixed(1)} ({p.reviewsCount} reviews)</span>
+                            <span className="kpi-rating-badge"><IconStar size={13} className="inline mr-1 text-amber-500 fill-amber-500" />{p.rating.toFixed(1)} ({p.reviewsCount} reviews)</span>
                           </div>
                           <div className="kpi-prod-desc-box">
                             <span className="desc-box-label">Product Description:</span>

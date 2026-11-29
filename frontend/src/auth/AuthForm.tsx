@@ -146,7 +146,12 @@ export function AuthForm({ onSignedIn }: { onSignedIn: (result: AuthResponse) =>
   return (
     <main className="auth-layout">
       <section className="auth-story">
-        <div className="story-label"><span className="story-spark">✳</span> A LITTLE CLOSER, EVERY DAY</div>
+        <div className="story-label">
+          <svg className="story-spark inline-block" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
+          </svg>{' '}
+          A LITTLE CLOSER, EVERY DAY
+        </div>
         <h1>Make space<br />for <em>your people.</em></h1>
         <p>Private corners for the conversations, plans, and photos you want to share with your group.</p>
         <div className="story-note"><div className="note-avatars"><span>J</span><span>M</span><span>A</span></div><span>Better together, wherever you are.</span></div>
@@ -197,7 +202,14 @@ export function AuthForm({ onSignedIn }: { onSignedIn: (result: AuthResponse) =>
           </div>
         )}
 
-        {notice && <div className="alert alert-notice" role="status"><span>✓</span> {notice}</div>}
+        {notice && (
+          <div className="alert alert-notice flex items-center gap-1.5" role="status">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+            <span>{notice}</span>
+          </div>
+        )}
         {mode === 'forgot' && forgotStep === 'request' ? (
           <form className="auth-form" onSubmit={handleRequestOTP}>
             <label htmlFor="forgot-email">Email address or username</label>

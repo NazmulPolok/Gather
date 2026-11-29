@@ -44,8 +44,12 @@ export function AppStoreModal({ apps, onToggleApp, onClose }: AppStoreModalProps
             type="button"
             onClick={onClose}
             className="rounded-full p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            aria-label="Close"
           >
-            ✕
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
         </div>
 
@@ -84,7 +88,12 @@ export function AppStoreModal({ apps, onToggleApp, onClose }: AppStoreModalProps
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-100 dark:bg-slate-800 text-slate-500">
                       {app.category}
                     </span>
-                    <span className="text-[11px] text-amber-500 font-bold">★ {app.rating.toFixed(1)}</span>
+                    <span className="text-[11px] text-amber-500 font-bold inline-flex items-center gap-1">
+                      <svg className="w-3 h-3 text-amber-500 fill-amber-500 inline-block" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                      </svg>
+                      {app.rating.toFixed(1)}
+                    </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 max-w-md">
                     {app.tagline}
@@ -101,7 +110,16 @@ export function AppStoreModal({ apps, onToggleApp, onClose }: AppStoreModalProps
                     : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                 }`}
               >
-                {app.installed ? 'Installed (Active) ✓' : 'Install App'}
+                {app.installed ? (
+                  <span className="inline-flex items-center gap-1">
+                    Installed (Active)
+                    <svg className="w-3.5 h-3.5 text-emerald-600 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  </span>
+                ) : (
+                  'Install App'
+                )}
               </button>
             </div>
           ))}
