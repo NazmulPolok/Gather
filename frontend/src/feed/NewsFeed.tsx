@@ -202,6 +202,7 @@ interface FriendRecommendation {
   name: string
   avatarUrl?: string
   mutualCount: number
+  mutualSample?: string
   isAdded: boolean
 }
 
@@ -348,36 +349,115 @@ export function NewsFeed({
   const [friendRecommendations, setFriendRecommendations] = useState<FriendRecommendation[]>([])
   const [incomingFriendRequests, setIncomingFriendRequests] = useState<FriendRequestItem[]>([])
 
+  // Cached Friends State & Persistent Local Storage (0ms instant lookup)
+  const [cachedFriends, setCachedFriends] = useState<UserSearchResult[]>(() => {
+    try {
+      const stored = localStorage.getItem(`gather_friend_cache_${user.id}`)
+      if (stored) return JSON.parse(stored) as UserSearchResult[]
+    } catch {
+      // ignore
+    }
+    return []
+  })
+  const friendsCacheRef = useRef<UserSearchResult[]>(cachedFriends)
+  useEffect(() => {
+    friendsCacheRef.current = cachedFriends
+  }, [cachedFriends])
+
+  // Synchronize friends cache from server in background
+  useEffect(() => {
+    let active = true
+    api.getFriendsList(token)
+      .then(friends => {
+        if (!active) return
+        const mapped: UserSearchResult[] = friends.map(f => ({
+          id: f.id,
+          username: f.username,
+          first_name: f.first_name,
+          last_name: f.last_name,
+          nickname: f.nickname || null,
+          avatar_url: f.avatar_url || null,
+          friend_status: 'friends',
+          request_id: null,
+        }))
+        setCachedFriends(mapped)
+        friendsCacheRef.current = mapped
+        try {
+          localStorage.setItem(`gather_friend_cache_${user.id}`, JSON.stringify(mapped))
+        } catch {
+          // ignore
+        }
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [token, user.id])
+
   // User Search & Add Friend State
   const [userSearchQuery, setUserSearchQuery] = useState('')
   const [userSearchResults, setUserSearchResults] = useState<UserSearchResult[]>([])
-  const [isSearchingUsers, setIsSearchingUsers] = useState(false)
+  const [isSearchingServer, setIsSearchingServer] = useState(false)
   const searchDebounceRef = useRef<number | null>(null)
 
-  // Search users effect with 250ms debounce
+  // Instant Friend Cache Search + Debounced Server Search
   useEffect(() => {
     const q = userSearchQuery.trim()
     if (!q) {
       setUserSearchResults([])
-      setIsSearchingUsers(false)
+      setIsSearchingServer(false)
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
       return
     }
 
+    const cleanQ = q.toLowerCase().replace(/^@/, '')
+
+    // 1. Instant 0ms Cache Lookup: Show matching friends immediately from cache!
+    const instantMatches = friendsCacheRef.current.filter(f => {
+      const uName = (f.nickname || `${f.first_name || ''} ${f.last_name || ''}`).toLowerCase()
+      const handle = f.username.toLowerCase()
+      return handle.includes(cleanQ) || uName.includes(cleanQ)
+    })
+
+    // Immediately present instant cached friends
+    setUserSearchResults(instantMatches)
+
+    // 2. Debounced Background Server Search (to find any accounts outside friends list)
     if (searchDebounceRef.current) {
       clearTimeout(searchDebounceRef.current)
     }
 
-    setIsSearchingUsers(true)
+    setIsSearchingServer(true)
     searchDebounceRef.current = window.setTimeout(async () => {
       try {
-        const results = await api.searchUsers(token, q, 12)
-        setUserSearchResults(results)
+        const serverResults = await api.searchUsers(token, q, 15)
+
+        // Merge: matching friends stay prioritized at top, followed by other registered accounts
+        const seen = new Set<number>()
+        const merged: UserSearchResult[] = []
+
+        for (const f of instantMatches) {
+          seen.add(f.id)
+          merged.push(f)
+        }
+
+        for (const s of serverResults) {
+          if (!seen.has(s.id)) {
+            seen.add(s.id)
+            merged.push(s)
+          } else {
+            const idx = merged.findIndex(m => m.id === s.id)
+            if (idx !== -1 && s.friend_status !== 'none') {
+              merged[idx] = { ...merged[idx], friend_status: s.friend_status, request_id: s.request_id }
+            }
+          }
+        }
+
+        setUserSearchResults(merged)
       } catch (err) {
         console.warn('User search error:', err)
       } finally {
-        setIsSearchingUsers(false)
+        setIsSearchingServer(false)
       }
-    }, 250)
+    }, 200)
 
     return () => {
       if (searchDebounceRef.current) {
@@ -394,7 +474,7 @@ export function NewsFeed({
         curr.map(u => (u.id === targetUserId ? { ...u, friend_status: 'pending_sent' } : u))
       )
       setFriendRecommendations(curr =>
-        curr.map(r => (r.id === String(targetUserId) ? { ...r, isAdded: true } : r))
+        curr.map(r => (r.id === `user-${targetUserId}` || r.id === String(targetUserId) ? { ...r, isAdded: true } : r))
       )
       setNotice('Friend request sent!')
       setTimeout(() => setNotice(''), 3000)
@@ -410,7 +490,7 @@ export function NewsFeed({
         curr.map(u => (u.id === targetUserId ? { ...u, friend_status: 'none' } : u))
       )
       setFriendRecommendations(curr =>
-        curr.map(r => (r.id === String(targetUserId) ? { ...r, isAdded: false } : r))
+        curr.map(r => (r.id === `user-${targetUserId}` || r.id === String(targetUserId) ? { ...r, isAdded: false } : r))
       )
       setNotice('Friend request cancelled.')
       setTimeout(() => setNotice(''), 3000)
@@ -426,6 +506,25 @@ export function NewsFeed({
         curr.map(u => (u.id === targetUserId ? { ...u, friend_status: 'friends' } : u))
       )
       setIncomingFriendRequests(curr => curr.filter(r => r.user_id !== targetUserId))
+
+      // Update friend cache
+      setCachedFriends(prev => {
+        const target = userSearchResults.find(u => u.id === targetUserId)
+        if (!target) return prev
+        const existingIdx = prev.findIndex(p => p.id === targetUserId)
+        let updated: UserSearchResult[]
+        if (existingIdx !== -1) {
+          updated = [...prev]
+          updated[existingIdx] = { ...updated[existingIdx], friend_status: 'friends' }
+        } else {
+          updated = [{ ...target, friend_status: 'friends' }, ...prev]
+        }
+        try {
+          localStorage.setItem(`gather_friend_cache_${user.id}`, JSON.stringify(updated))
+        } catch {}
+        return updated
+      })
+
       setNotice('Friend request accepted!')
       setTimeout(() => setNotice(''), 3000)
     } catch (err) {
@@ -503,7 +602,8 @@ export function NewsFeed({
             username: u.username,
             name: u.nickname || `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username,
             avatarUrl: u.avatar_url || undefined,
-            mutualCount: 1,
+            mutualCount: u.mutual_friends_count ?? 1,
+            mutualSample: u.mutual_friends_sample && u.mutual_friends_sample.length > 0 ? u.mutual_friends_sample.join(', ') : undefined,
             isAdded: outgoingTargetIds.has(`user-${u.id}`),
           }))
         setFriendRecommendations(mapped)
@@ -1454,14 +1554,20 @@ export function NewsFeed({
               )}
             </div>
 
-            {/* Live Search Results */}
-            {isSearchingUsers ? (
-              <div className="pro-user-search-loading">
-                <span className="spinner" /> Searching users…
-              </div>
-            ) : userSearchQuery.trim().length >= 1 ? (
+            {/* Live Search Results (Instant Friend Cache + Background Global Server Lookup) */}
+            {userSearchQuery.trim().length >= 1 && (
               <div className="pro-user-search-results">
-                {userSearchResults.length === 0 ? (
+                {isSearchingServer && userSearchResults.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: 'var(--muted, #64748b)', padding: '6px 14px', background: 'var(--hover-bg, rgba(241,245,249,0.7))', borderBottom: '1px solid var(--line, #e2e8f0)' }}>
+                    <span className="spinner" style={{ width: '12px', height: '12px', borderWidth: '1.5px' }} />
+                    <span>Searching more accounts across Gather…</span>
+                  </div>
+                )}
+                {userSearchResults.length === 0 && isSearchingServer ? (
+                  <div className="pro-user-search-loading">
+                    <span className="spinner" /> Searching users…
+                  </div>
+                ) : userSearchResults.length === 0 && !isSearchingServer ? (
                   <div className="pro-user-search-empty">
                     No users found matching "{userSearchQuery}".
                   </div>
@@ -1585,7 +1691,7 @@ export function NewsFeed({
                   })
                 )}
               </div>
-            ) : null}
+            )}
           </section>
           {/* 1. TOP 24-HOUR STORIES CAROUSEL SHELF */}
           <section className="pro-stories-shelf">
@@ -2931,7 +3037,11 @@ export function NewsFeed({
                       >
                         {friend.name}
                       </strong>
-                      <span className="pro-friend-mutual">@{friend.username}</span>
+                      <span className="pro-friend-mutual">
+                        {friend.mutualCount > 0
+                          ? `${friend.mutualCount} mutual friend${friend.mutualCount > 1 ? 's' : ''}${friend.mutualSample ? ` • ${friend.mutualSample}` : ''}`
+                          : `@${friend.username}`}
+                      </span>
                       {friend.isAdded ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                           <span className="pro-friend-added-tag inline-flex items-center gap-1">

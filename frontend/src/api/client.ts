@@ -69,6 +69,8 @@ export type AuthUser = {
   nickname?: string | null
   created_at?: string | null
   last_seen_at?: string | null
+  mutual_friends_count?: number
+  mutual_friends_sample?: string[]
 }
 
 export type UserProfile = {

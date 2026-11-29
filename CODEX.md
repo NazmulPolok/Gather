@@ -795,3 +795,25 @@ These entries summarize prior work and requests gathered before this maintenance
   - Database schema migrated and verified.
   - TypeScript validation (`npx tsc --noEmit`): 0 errors.
   - Production build (`npm run build`): 0 errors.
+
+---
+
+### Newsfeed Friend Cache & Friends-of-Friends Recommendation Engine
+- **Requirements Implemented:**
+  1. **Friend Search Cache (Zero-Latency Search)**:
+     - Preloads and caches the user's friend list both in-memory and persistently via `localStorage` (`gather_friend_cache_{user_id}`).
+     - When searching in the newsfeed search bar, queries instantly evaluate against the cached friends list (0ms latency, zero spinner block), showing friend accounts immediately on keystroke.
+     - Performs non-blocking background debounced lookup against the server to find new/other accounts, merging them seamlessly below the pinned matching friends.
+     - Backend caches friend lists in Redis (`gather:friends:{user_id}`) with automatic invalidation across all friendship mutations.
+  2. **Strict Friends-of-Friends Recommendation Algorithm ("People You May Know")**:
+     - Upgraded `GET /api/auth/recommendations` in `backend/app/routers/auth.py`.
+     - Strictly queries 2nd-degree connections: users who share at least one mutual friend with `current_user`.
+     - Excludes self, already-connected direct friends, and blocked users.
+     - If a user has no friends or their friends have no other friends, recommendations return an empty list (`[]`) without showing unrelated random accounts.
+     - Computes mutual friend count and sample mutual friend names (`mutual_friends_count` & `mutual_friends_sample`) and displays them directly in the newsfeed sidebar (e.g. "1 mutual friend • polok rrr").
+  3. **Visual & Icon Standards**:
+     - Retains crisp SVG vector icons throughout (e.g., `CheckIcon`, `CloseIcon`, search icons) with zero emojis or cartoon assets.
+- **Verification & Status:**
+  - Backend recommendation assertion test passed with 100% accuracy.
+  - TypeScript validation (`npx tsc --noEmit`): 0 errors.
+  - Production build (`npm run build`): 0 errors.

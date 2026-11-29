@@ -12,12 +12,14 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.cache import cache
 from app.core.config import settings
 from app.core.dependencies import get_current_user
 from app.core.media import safe_delete_upload_file, validate_image_file
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models.community import CommunityMember
+from app.models.friendship import Friendship
 from app.models.password_reset_otp import PasswordResetOTP
 from app.models.post import Post, PostReaction
 from app.models.user import User
@@ -314,13 +316,112 @@ def get_user_recommendations(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[UserResponse]:
-    users = db.scalars(
-        select(User)
-        .where(User.id != current_user.id)
-        .order_by(User.created_at.desc())
-        .limit(limit)
+    # 1. Fetch direct accepted friends of current_user
+    direct_friendships = db.scalars(
+        select(Friendship).where(
+            or_(
+                Friendship.requester_id == current_user.id,
+                Friendship.addressee_id == current_user.id,
+            ),
+            Friendship.status == "accepted",
+        )
     ).all()
-    return list(users)
+
+    direct_friend_ids: set[int] = {
+        f.addressee_id if f.requester_id == current_user.id else f.requester_id
+        for f in direct_friendships
+    }
+
+    # If the user has no friends, there are strictly no friends of friends.
+    if not direct_friend_ids:
+        return []
+
+    # 2. Identify excluded user IDs (self, current friends, and blocked relations)
+    blocked_or_existing = db.scalars(
+        select(Friendship).where(
+            or_(
+                Friendship.requester_id == current_user.id,
+                Friendship.addressee_id == current_user.id,
+            )
+        )
+    ).all()
+
+    excluded_ids: set[int] = {current_user.id} | direct_friend_ids
+    for rel in blocked_or_existing:
+        other_id = rel.addressee_id if rel.requester_id == current_user.id else rel.requester_id
+        if rel.status in ("accepted", "blocked"):
+            excluded_ids.add(other_id)
+
+    # 3. Find accepted friendships where one party is among direct friends
+    fof_friendships = db.scalars(
+        select(Friendship).where(
+            or_(
+                Friendship.requester_id.in_(direct_friend_ids),
+                Friendship.addressee_id.in_(direct_friend_ids),
+            ),
+            Friendship.status == "accepted",
+        )
+    ).all()
+
+    # candidate_id -> set of direct friend IDs that connect to them (mutual friends)
+    mutual_map: dict[int, set[int]] = {}
+    for f in fof_friendships:
+        p1, p2 = f.requester_id, f.addressee_id
+        if p1 in direct_friend_ids and p2 not in excluded_ids:
+            mutual_map.setdefault(p2, set()).add(p1)
+        if p2 in direct_friend_ids and p1 not in excluded_ids:
+            mutual_map.setdefault(p1, set()).add(p2)
+
+    # Strictly friends of friends: if no candidates share a mutual friend, return empty
+    if not mutual_map:
+        return []
+
+    # 4. Rank candidates by number of mutual friends (descending)
+    sorted_candidate_ids = sorted(
+        mutual_map.keys(),
+        key=lambda cid: len(mutual_map[cid]),
+        reverse=True,
+    )[:limit]
+
+    # 5. Fetch candidate user profiles & direct friends for human-readable mutual previews
+    candidate_users = db.scalars(
+        select(User).where(User.id.in_(sorted_candidate_ids))
+    ).all()
+    user_by_id = {u.id: u for u in candidate_users}
+
+    direct_friends = db.scalars(
+        select(User).where(User.id.in_(direct_friend_ids))
+    ).all()
+    friend_name_map = {
+        u.id: u.nickname or f"{u.first_name} {u.last_name}".strip() or u.username
+        for u in direct_friends
+    }
+
+    result: list[UserResponse] = []
+    for cid in sorted_candidate_ids:
+        u = user_by_id.get(cid)
+        if not u:
+            continue
+        mutual_set = mutual_map.get(cid, set())
+        sample_names = [friend_name_map[fid] for fid in mutual_set if fid in friend_name_map][:2]
+
+        result.append(
+            UserResponse(
+                id=u.id,
+                email=u.email,
+                first_name=u.first_name,
+                last_name=u.last_name,
+                username=u.username,
+                avatar_url=u.avatar_url,
+                nickname=u.nickname,
+                created_at=u.created_at,
+                last_seen_at=u.last_seen_at,
+                mutual_friends_count=len(mutual_set),
+                mutual_friends_sample=sample_names,
+            )
+        )
+
+    return result
 
 
 @router.post("/heartbeat")

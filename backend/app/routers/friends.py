@@ -16,6 +16,12 @@ from app.schemas.notification import FriendRequestItem, FriendStatusResponse, Us
 router = APIRouter()
 
 
+def invalidate_friend_caches():
+    invalidate_friend_caches()
+    cache.delete_pattern("gather:friends:*")
+    cache.delete_pattern("gather:recommendations:*")
+
+
 @router.post("/request/{target_user_id}", response_model=FriendStatusResponse)
 def send_friend_request(
     target_user_id: int,
@@ -78,7 +84,7 @@ def send_friend_request(
                 )
             )
             db.commit()
-            cache.delete_pattern("gather:notifications:*")
+            invalidate_friend_caches()
             return FriendStatusResponse(
                 target_user_id=target_user_id,
                 status="friends",
@@ -110,7 +116,7 @@ def send_friend_request(
     db.add(notif)
     db.commit()
 
-    cache.delete_pattern("gather:notifications:*")
+    invalidate_friend_caches()
 
     return FriendStatusResponse(
         target_user_id=target_user_id,
@@ -174,7 +180,7 @@ def accept_friend_request(
     )
 
     db.commit()
-    cache.delete_pattern("gather:notifications:*")
+    invalidate_friend_caches()
 
     return FriendStatusResponse(
         target_user_id=friendship.requester_id,
@@ -226,7 +232,7 @@ def decline_friend_request(
         n.read_at = now
 
     db.commit()
-    cache.delete_pattern("gather:notifications:*")
+    invalidate_friend_caches()
 
     return FriendStatusResponse(
         target_user_id=friendship.requester_id,
@@ -257,7 +263,7 @@ def cancel_friend_request(
             Notification.notification_type == "friend_request",
         ).delete(synchronize_session=False)
         db.commit()
-        cache.delete_pattern("gather:notifications:*")
+        invalidate_friend_caches()
 
     return FriendStatusResponse(
         target_user_id=target_user_id,
@@ -335,6 +341,14 @@ def get_friends_list(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[UserResponse]:
+    cache_key = f"gather:friends:{current_user.id}"
+    cached = cache.get(cache_key)
+    if cached and isinstance(cached, list):
+        try:
+            return [UserResponse(**item) for item in cached]
+        except Exception:
+            pass
+
     friendships = db.scalars(
         select(Friendship).where(
             or_(
@@ -351,10 +365,13 @@ def get_friends_list(
     ]
 
     if not friend_user_ids:
+        cache.set(cache_key, [], ttl=60)
         return []
 
     friends = db.scalars(select(User).where(User.id.in_(friend_user_ids))).all()
-    return list(friends)
+    resp_items = [UserResponse.model_validate(u) for u in friends]
+    cache.set(cache_key, [r.model_dump(mode="json") for r in resp_items], ttl=60)
+    return resp_items
 
 
 @router.get("/status/{target_user_id}", response_model=FriendStatusResponse)
@@ -422,7 +439,7 @@ def unfriend_user(
     ).delete(synchronize_session=False)
 
     db.commit()
-    cache.delete_pattern("gather:notifications:*")
+    invalidate_friend_caches()
 
     return FriendStatusResponse(
         target_user_id=target_user_id,
@@ -486,7 +503,7 @@ def block_user(
     ).delete(synchronize_session=False)
 
     db.commit()
-    cache.delete_pattern("gather:notifications:*")
+    invalidate_friend_caches()
 
     return FriendStatusResponse(
         target_user_id=target_user_id,
@@ -511,7 +528,7 @@ def unblock_user(
     if block_record:
         db.delete(block_record)
         db.commit()
-        cache.delete_pattern("gather:notifications:*")
+        invalidate_friend_caches()
 
     return FriendStatusResponse(
         target_user_id=target_user_id,

@@ -91,6 +91,8 @@ class UserResponse(BaseModel):
     nickname: str | None = None
     created_at: datetime | None = None
     last_seen_at: datetime | None = None
+    mutual_friends_count: int = 0
+    mutual_friends_sample: list[str] = []
     model_config = {"from_attributes": True}
 
 
