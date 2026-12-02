@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.cache import cache, invalidate_feed
+from app.core.cache import cache, invalidate_feed, make_key
 from app.core.dependencies import get_current_user
 from app.db.session import get_db
 from app.models.community import Community, CommunityMember
@@ -58,13 +58,18 @@ def get_subscriptions(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[WatchSubscriptionOut]:
+    cache_key = make_key("watch_subscriptions", user.id)
+    cached = cache.get_json(cache_key)
+    if isinstance(cached, list):
+        return [WatchSubscriptionOut(**item) for item in cached]
+
     rows = db.execute(
         select(WatchSubscription, Community.slug)
         .join(Community, WatchSubscription.community_id == Community.id)
         .where(WatchSubscription.user_id == user.id)
         .order_by(WatchSubscription.created_at.desc())
     ).all()
-    return [
+    items = [
         WatchSubscriptionOut(
             community_id=sub.community_id,
             slug=slug,
@@ -72,6 +77,8 @@ def get_subscriptions(
         )
         for sub, slug in rows
     ]
+    cache.set_json(cache_key, [i.model_dump(mode="json") for i in items], ex=900)
+    return items
 
 
 @router.post("/subscriptions/{slug}")
@@ -100,6 +107,8 @@ def toggle_subscription(
             db.delete(membership)
         db.commit()
         cache.delete_pattern("gather:communities:*")
+        cache.delete(make_key("watch_subscriptions", user.id))
+        cache.delete_pattern("gather:watch_analytics:*")
         return {"subscribed": False, "slug": community.slug, "notification_level": None}
 
     sub = WatchSubscription(user_id=user.id, community_id=community.id, notification_level="all")
@@ -114,6 +123,8 @@ def toggle_subscription(
         db.add(CommunityMember(community_id=community.id, user_id=user.id, role="member"))
     db.commit()
     cache.delete_pattern("gather:communities:*")
+    cache.delete(make_key("watch_subscriptions", user.id))
+    cache.delete_pattern("gather:watch_analytics:*")
     return {"subscribed": True, "slug": community.slug, "notification_level": "all"}
 
 
@@ -142,6 +153,7 @@ def update_subscription_bell(
         sub.notification_level = payload.notification_level
     db.commit()
     db.refresh(sub)
+    cache.delete(make_key("watch_subscriptions", user.id))
     return WatchSubscriptionOut(
         community_id=sub.community_id,
         slug=community.slug,
@@ -158,13 +170,18 @@ def get_watch_history(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[WatchHistoryItemOut]:
+    cache_key = make_key("watch_history", user.id)
+    cached = cache.get_json(cache_key)
+    if isinstance(cached, list):
+        return [WatchHistoryItemOut(**item) for item in cached]
+
     rows = db.scalars(
         select(WatchHistory)
         .where(WatchHistory.user_id == user.id)
         .order_by(WatchHistory.watched_at.desc())
         .limit(100)
     ).all()
-    return [
+    items = [
         WatchHistoryItemOut(
             post_id=item.post_id,
             progress=item.progress,
@@ -173,6 +190,8 @@ def get_watch_history(
         )
         for item in rows
     ]
+    cache.set_json(cache_key, [i.model_dump(mode="json") for i in items], ex=1800)
+    return items
 
 
 @router.post("/history/{post_id}", response_model=WatchHistoryItemOut)
@@ -204,6 +223,7 @@ def record_watch_history(
         db.add(item)
     db.commit()
     db.refresh(item)
+    cache.delete(make_key("watch_history", user.id))
     return WatchHistoryItemOut(
         post_id=item.post_id,
         progress=item.progress,
@@ -219,6 +239,7 @@ def clear_watch_history(
 ) -> dict[str, str]:
     db.execute(delete(WatchHistory).where(WatchHistory.user_id == user.id))
     db.commit()
+    cache.delete(make_key("watch_history", user.id))
     return {"status": "cleared"}
 
 
@@ -231,12 +252,20 @@ def get_watch_later(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[int]:
-    rows = db.scalars(
-        select(WatchLater.post_id)
-        .where(WatchLater.user_id == user.id)
-        .order_by(WatchLater.created_at.desc())
-    ).all()
-    return list(rows)
+    cache_key = make_key("watch_later", user.id)
+    cached = cache.get_json(cache_key)
+    if isinstance(cached, list):
+        return [int(x) for x in cached]
+
+    rows = list(
+        db.scalars(
+            select(WatchLater.post_id)
+            .where(WatchLater.user_id == user.id)
+            .order_by(WatchLater.created_at.desc())
+        ).all()
+    )
+    cache.set_json(cache_key, rows, ex=1800)
+    return rows
 
 
 @router.post("/later/{post_id}")
@@ -255,9 +284,11 @@ def toggle_watch_later(
     if existing:
         db.delete(existing)
         db.commit()
+        cache.delete(make_key("watch_later", user.id))
         return {"saved": False, "post_id": post_id}
     db.add(WatchLater(user_id=user.id, post_id=post_id))
     db.commit()
+    cache.delete(make_key("watch_later", user.id))
     return {"saved": True, "post_id": post_id}
 
 
@@ -270,12 +301,17 @@ def get_playlists(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[WatchPlaylistOut]:
+    cache_key = make_key("watch_playlists", user.id)
+    cached = cache.get_json(cache_key)
+    if isinstance(cached, list):
+        return [WatchPlaylistOut(**item) for item in cached]
+
     playlists = db.scalars(
         select(WatchPlaylist)
         .where(WatchPlaylist.user_id == user.id)
         .order_by(WatchPlaylist.created_at.desc())
     ).all()
-    return [
+    items = [
         WatchPlaylistOut(
             id=pl.id,
             name=pl.name,
@@ -284,6 +320,8 @@ def get_playlists(
         )
         for pl in playlists
     ]
+    cache.set_json(cache_key, [i.model_dump(mode="json") for i in items], ex=1800)
+    return items
 
 
 @router.post("/playlists", response_model=WatchPlaylistOut)
@@ -296,6 +334,7 @@ def create_playlist(
     db.add(pl)
     db.commit()
     db.refresh(pl)
+    cache.delete(make_key("watch_playlists", user.id))
     return WatchPlaylistOut(
         id=pl.id,
         name=pl.name,
@@ -317,6 +356,7 @@ def delete_playlist(
         raise HTTPException(status_code=403, detail="Not authorized to delete this playlist")
     db.delete(pl)
     db.commit()
+    cache.delete(make_key("watch_playlists", user.id))
     return {"status": "deleted", "playlist_id": playlist_id}
 
 
@@ -343,10 +383,12 @@ def toggle_playlist_item(
     if existing:
         db.delete(existing)
         db.commit()
+        cache.delete(make_key("watch_playlists", user.id))
         return {"in_playlist": False, "playlist_id": playlist_id, "post_id": post_id}
 
     db.add(WatchPlaylistItem(playlist_id=playlist_id, post_id=post_id))
     db.commit()
+    cache.delete(make_key("watch_playlists", user.id))
     return {"in_playlist": True, "playlist_id": playlist_id, "post_id": post_id}
 
 

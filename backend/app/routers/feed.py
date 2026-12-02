@@ -625,6 +625,7 @@ def delete_community(
     db.delete(community)
     db.commit()
     cache.delete_pattern("gather:communities:*")
+    cache.delete_pattern("gather:watch_*")
     invalidate_feed(community_slug=slug.lower())
     return {"status": "deleted", "slug": slug.lower(), "deleted_posts": deleted_posts}
 
@@ -1229,6 +1230,7 @@ def delete_post(
     slug = post.community.slug if post.community else None
     db.delete(post)
     db.commit()
+    cache.delete_pattern("gather:watch_*")
     invalidate_feed(post_id=post_id, community_slug=slug)
     return {"status": "deleted", "post_id": post_id}
 

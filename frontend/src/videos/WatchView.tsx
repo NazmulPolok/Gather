@@ -1288,8 +1288,16 @@ export function WatchView({
           <button
             type="button"
             className="yt-btn-go-live watch-btn-go-live"
-            onClick={() => setIsLiveModalOpen(true)}
-            title="Start live broadcast"
+            onClick={() => {
+              if (!hasOwnChannel) {
+                setNotice('Please create a channel first to go live.')
+                setTimeout(() => setNotice(''), 3000)
+                setIsOpenPageModal(true)
+                return
+              }
+              setIsLiveModalOpen(true)
+            }}
+            title={hasOwnChannel ? 'Start live broadcast' : 'Create a channel to go live'}
           >
             <IconRadioLive size={14} />
             <span>Go Live</span>
@@ -1298,8 +1306,16 @@ export function WatchView({
           <button
             type="button"
             className="yt-btn-upload-primary watch-btn-upload-primary"
-            onClick={() => setIsUploadVideoModal(true)}
-            title="Upload video to channel"
+            onClick={() => {
+              if (!hasOwnChannel) {
+                setNotice('Please create a channel first to upload videos.')
+                setTimeout(() => setNotice(''), 3000)
+                setIsOpenPageModal(true)
+                return
+              }
+              setIsUploadVideoModal(true)
+            }}
+            title={hasOwnChannel ? 'Upload video to channel' : 'Create a channel to upload videos'}
           >
             <IconUploadCloud size={15} />
             <span>Upload Video</span>
