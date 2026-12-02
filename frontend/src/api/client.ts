@@ -675,6 +675,8 @@ export const api = {
     request<{ status: string; slug: string }>(`/api/communities/${slug}/join`, { method: 'POST' }, token),
   leaveCommunity: (token: string, slug: string) =>
     request<{ status: string; slug: string }>(`/api/communities/${slug}/leave`, { method: 'POST' }, token),
+  deleteCommunity: (token: string, slug: string) =>
+    request<{ status: string; slug: string; deleted_posts: number }>(`/api/communities/${encodeURIComponent(slug)}`, { method: 'DELETE' }, token),
   getUserProfile: (token: string, username: string) =>
     request<UserProfile>(`/api/auth/users/${encodeURIComponent(username)}/profile`, {}, token),
   getUserRecommendations: (token: string, limit: number = 6) =>

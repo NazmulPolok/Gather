@@ -29,6 +29,7 @@ export default function App() {
   const [currentView, setCurrentView] = useState<'chat' | 'feed' | 'watch' | 'shop' | 'profile' | 'settings'>('chat')
   const [profileUsername, setProfileUsername] = useState<string>('')
   const [openPageModalTrigger, setOpenPageModalTrigger] = useState(false)
+  const [openChannelTrigger, setOpenChannelTrigger] = useState(false)
 
   // Shop Cart State
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -141,6 +142,11 @@ export default function App() {
   function handleOpenPageFromSettings() {
     setCurrentView('watch')
     setOpenPageModalTrigger(true)
+  }
+
+  function handleOpenChannelFromSettings() {
+    setCurrentView('watch')
+    setOpenChannelTrigger(true)
   }
 
   useEffect(() => {
@@ -446,13 +452,30 @@ export default function App() {
                 onUnreadGroups={handleUnreadGroups}
               />
 
-              {/* 5. Setting */}
+              {/* 5. Create Channel (beside Settings) */}
+              <button
+                type="button"
+                className="fb-create-channel-btn"
+                onClick={handleOpenPageFromSettings}
+                title="Create a Channel"
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M23 7l-7 5 7 5V7z" />
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                  <line x1="8.5" y1="9" x2="8.5" y2="15" />
+                  <line x1="5.5" y1="12" x2="11.5" y2="12" />
+                </svg>
+                <span className="fb-create-channel-label">Create Channel</span>
+              </button>
+
+              {/* 6. Setting */}
               <SettingsMenu
                 theme={theme}
                 onThemeChange={setTheme}
                 onSignOut={signOut}
                 onOpenShop={handleOpenShopFromSettings}
-                onOpenPage={handleOpenPageFromSettings}
+                onOpenChannel={handleOpenChannelFromSettings}
+                onCreateChannel={handleOpenPageFromSettings}
                 onOpenSettingsHub={() => setCurrentView('settings')}
                 hasUserShop={Boolean(userShop)}
               />
@@ -520,6 +543,8 @@ export default function App() {
             user={user}
             openPageTrigger={openPageModalTrigger}
             onOpenPageTriggerHandled={() => setOpenPageModalTrigger(false)}
+            openChannelTrigger={openChannelTrigger}
+            onOpenChannelTriggerHandled={() => setOpenChannelTrigger(false)}
             onOpenChat={() => setCurrentView('chat')}
             onOpenFeed={() => setCurrentView('feed')}
             onOpenProfile={(username) => {

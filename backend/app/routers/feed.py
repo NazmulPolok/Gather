@@ -588,6 +588,43 @@ async def upload_community_banner(
     return _build_community_summary(community, user.id, db)
 
 
+@router.delete("/communities/{slug}")
+@router.delete("/feed/communities/{slug}")
+def delete_community(
+    slug: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, object]:
+    community = db.scalar(select(Community).where(Community.slug == slug.lower()))
+    if not community:
+        raise HTTPException(status_code=404, detail="Channel not found")
+
+    is_creator = community.created_by_id == user.id
+    role = db.scalar(
+        select(CommunityMember.role).where(
+            CommunityMember.community_id == community.id,
+            CommunityMember.user_id == user.id,
+        )
+    )
+    if not (is_creator or role == "admin"):
+        raise HTTPException(status_code=403, detail="Only channel admins can delete this channel")
+
+    safe_delete_upload_file(POSTS_DIR, community.avatar_url, "/uploads/posts/")
+    safe_delete_upload_file(POSTS_DIR, community.banner_url, "/uploads/posts/")
+
+    deleted_posts = 0
+    for post in list(community.posts):
+        safe_delete_upload_file(POSTS_DIR, post.image_url, "/uploads/posts/")
+        safe_delete_upload_file(POSTS_DIR, post.video_url, "/uploads/posts/")
+        deleted_posts += 1
+
+    db.delete(community)
+    db.commit()
+    cache.delete_pattern("gather:communities:*")
+    invalidate_feed(community_slug=slug.lower())
+    return {"status": "deleted", "slug": slug.lower(), "deleted_posts": deleted_posts}
+
+
 # ==========================================
 # Feed & Post Endpoints
 # ==========================================

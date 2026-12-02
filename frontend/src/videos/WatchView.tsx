@@ -315,11 +315,11 @@ function IconCpu({ size = 16 }: { size?: number }) {
   )
 }
 
-function IconUser({ size = 16 }: { size?: number }) {
+function IconPlus({ size = 16 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
+      <line x1="12" y1="5" x2="12" y2="19" />
+      <line x1="5" y1="12" x2="19" y2="12" />
     </svg>
   )
 }
@@ -358,6 +358,8 @@ interface WatchViewProps {
   user: AuthUser
   openPageTrigger?: boolean | number
   onOpenPageTriggerHandled?: () => void
+  openChannelTrigger?: boolean | number
+  onOpenChannelTriggerHandled?: () => void
   onOpenChat?: () => void
   onOpenFeed?: () => void
   onOpenProfile?: (username: string) => void
@@ -405,6 +407,8 @@ export function WatchView({
   user,
   openPageTrigger,
   onOpenPageTriggerHandled,
+  openChannelTrigger,
+  onOpenChannelTriggerHandled,
   onOpenProfile: _onOpenProfile,
 }: WatchViewProps) {
   // Core Data
@@ -413,6 +417,12 @@ export function WatchView({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+
+  const ownedChannels = useMemo(
+    () => pages.filter(p => p.is_admin || (p.creator_username && p.creator_username === user.username)),
+    [pages, user.username]
+  )
+  const hasOwnChannel = ownedChannels.length > 0
 
   // Top Nav View Mode: 'home' | 'shorts' | 'live' | 'library' | 'studio' | 'channel'
   const [activeTab, setActiveTab] = useState<'home' | 'shorts' | 'live' | 'library' | 'studio' | 'channel'>('home')
@@ -468,17 +478,6 @@ export function WatchView({
 
   // Global Video CDN & Stats for Nerds (Feature 2.3)
   const [showStatsForNerds, setShowStatsForNerds] = useState(false)
-
-  // Video Pre-roll Ads & Premium Simulation (Feature 7.1 & 7.2)
-  const [isPremium, setIsPremium] = useState<boolean>(() => {
-    return localStorage.getItem('gather_watch_premium') === 'true'
-  })
-  const [adState, setAdState] = useState<{
-    active: boolean
-    countdown: number
-    canSkip: boolean
-    hasSkipped: boolean
-  }>({ active: false, countdown: 5, canSkip: false, hasSkipped: false })
 
   // Nested Comments & Pinned Creator Replies (Feature 4.2)
   const [commentsList, setCommentsList] = useState<CommentItem[]>([])
@@ -555,7 +554,9 @@ export function WatchView({
   const [flyingEmojis, setFlyingEmojis] = useState<{ id: string; emoji: string; left: number }[]>([])
 
   // Creator Studio & Analytics (Feature 5.1, 5.2, 5.3 & Media Pipeline)
-  const [studioTab, setStudioTab] = useState<'analytics' | 'content' | 'editor' | 'branding' | 'monetization' | 'security' | 'copyright' | 'pipeline'>('analytics')
+  const [studioTab, setStudioTab] = useState<'analytics' | 'content' | 'editor' | 'branding' | 'monetization' | 'security' | 'copyright' | 'pipeline' | 'delete'>('analytics')
+  const [isDeletingChannel, setIsDeletingChannel] = useState(false)
+  const [deleteConfirmSlug, setDeleteConfirmSlug] = useState('')
   const [analyticsRange, setAnalyticsRange] = useState<'7d' | '28d' | '90d'>('28d')
   // Browser Video Editor state (Feature 5.3)
   const [editorTrimStart, setEditorTrimStart] = useState(0)
@@ -582,10 +583,6 @@ export function WatchView({
   const [superThanksAmount, setSuperThanksAmount] = useState<string>('5')
   const [superThanksMessage, setSuperThanksMessage] = useState('')
 
-  // Channel Membership Modal (Feature 7.2)
-  const [isMembershipModalOpen, setIsMembershipModalOpen] = useState(false)
-  const [membershipTier, setMembershipTier] = useState<'bronze' | 'silver' | 'gold'>('silver')
-
   // Share Modal
   const [sharePost, setSharePost] = useState<PostItem | null>(null)
   const [copiedLink, setCopiedLink] = useState(false)
@@ -610,6 +607,17 @@ export function WatchView({
     }
   }, [openPageTrigger, onOpenPageTriggerHandled])
 
+  useEffect(() => {
+    if (openChannelTrigger) {
+      if (!selectedChannelSlug && hasOwnChannel) {
+        setSelectedChannelSlug(ownedChannels[0].slug)
+      }
+      setActiveTab('channel')
+      setActiveWatchPost(null)
+      onOpenChannelTriggerHandled?.()
+    }
+  }, [openChannelTrigger, onOpenChannelTriggerHandled, selectedChannelSlug, hasOwnChannel, ownedChannels])
+
   // Save persistent local storage items
   useEffect(() => {
     localStorage.setItem('gather_subscriptions', JSON.stringify(subscribedSlugs))
@@ -630,10 +638,6 @@ export function WatchView({
   useEffect(() => {
     localStorage.setItem('gather_playlists', JSON.stringify(playlists))
   }, [playlists])
-
-  useEffect(() => {
-    localStorage.setItem('gather_watch_premium', isPremium ? 'true' : 'false')
-  }, [isPremium])
 
   // Fetch initial data
   const fetchAllData = async () => {
@@ -660,23 +664,6 @@ export function WatchView({
   useEffect(() => {
     fetchAllData()
   }, [token])
-
-  // Ad simulation timer when playing video
-  useEffect(() => {
-    if (activeWatchPost && !isPremium && !adState.hasSkipped) {
-      setAdState({ active: true, countdown: 5, canSkip: false, hasSkipped: false })
-      const interval = setInterval(() => {
-        setAdState(prev => {
-          if (prev.countdown <= 1) {
-            clearInterval(interval)
-            return { ...prev, countdown: 0, canSkip: true }
-          }
-          return { ...prev, countdown: prev.countdown - 1 }
-        })
-      }, 1000)
-      return () => clearInterval(interval)
-    }
-  }, [activeWatchPost?.id, isPremium])
 
   // Track watch history
   const recordWatchHistory = (post: PostItem, currentSec = 0, totalSec = 120) => {
@@ -794,6 +781,35 @@ export function WatchView({
       setTimeout(() => setNotice(''), 3000)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete video')
+    }
+  }
+
+  const handleDeleteChannel = async (channel: CommunitySummary) => {
+    setIsDeletingChannel(true)
+    setError('')
+    try {
+      await api.deleteCommunity(token, channel.slug)
+      const remainingOwned = ownedChannels.filter(c => c.slug !== channel.slug)
+      setPages(prev => prev.filter(p => p.slug !== channel.slug))
+      setPosts(prev => prev.filter(p => p.community.slug !== channel.slug))
+      if (activeWatchPost?.community.slug === channel.slug) {
+        setActiveWatchPost(null)
+      }
+      if (selectedChannelSlug === channel.slug) {
+        setSelectedChannelSlug(remainingOwned[0]?.slug ?? null)
+      }
+      setStudioTab('analytics')
+      setDeleteConfirmSlug('')
+      if (remainingOwned.length === 0) {
+        setActiveTab('home')
+      }
+      setNotice(`Channel "${channel.name}" and all its videos and reels have been permanently deleted.`)
+      setTimeout(() => setNotice(''), 4000)
+      fetchAllData()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete channel')
+    } finally {
+      setIsDeletingChannel(false)
     }
   }
 
@@ -1166,39 +1182,28 @@ export function WatchView({
             </button>
             <button
               type="button"
-              className={`shop-category-btn yt-nav-tab-btn ${activeTab === 'library' ? 'active' : ''}`}
-              onClick={() => { setActiveTab('library'); setActiveWatchPost(null) }}
-            >
-              <IconBookmark size={14} />
-              <span>Library</span>
-            </button>
-            <button
-              type="button"
-              className={`shop-category-btn yt-nav-tab-btn ${activeTab === 'studio' ? 'active' : ''}`}
+              className={`shop-category-btn yt-nav-tab-btn ${activeTab === 'studio' || activeTab === 'library' ? 'active' : ''}`}
               onClick={() => { setActiveTab('studio'); setActiveWatchPost(null) }}
             >
               <IconSettings size={14} />
-              <span>Studio</span>
-            </button>
-            <button
-              type="button"
-              className={`shop-category-btn yt-nav-tab-btn ${activeTab === 'channel' ? 'active' : ''}`}
-              onClick={() => {
-                if (!selectedChannelSlug && (pages[0]?.slug || posts[0]?.community.slug)) {
-                  setSelectedChannelSlug(pages[0]?.slug || posts[0]?.community.slug)
-                }
-                setActiveTab('channel')
-                setActiveWatchPost(null)
-              }}
-            >
-              <IconUser size={14} />
-              <span>Channel</span>
+              <span>{hasOwnChannel ? 'Dashboard' : 'Settings'}</span>
             </button>
           </nav>
         </div>
 
-        {/* Right: Actions (Go Live, Upload, Premium) */}
+        {/* Right: Actions (Create a Channel / Go Live / Upload) */}
         <div className="yt-header-right watch-header-right">
+          {!hasOwnChannel && (
+            <button
+              type="button"
+              className="yt-btn-upload-primary watch-btn-upload-primary"
+              onClick={() => setIsOpenPageModal(true)}
+              title="Create your Watch channel"
+            >
+              <IconPlus size={15} />
+              <span>Create a Channel</span>
+            </button>
+          )}
           <button
             type="button"
             className="yt-btn-go-live watch-btn-go-live"
@@ -1219,20 +1224,6 @@ export function WatchView({
             <span>Upload Video</span>
           </button>
 
-          <button
-            type="button"
-            className={`yt-premium-pill-btn watch-premium-pill-btn ${isPremium ? 'active' : ''}`}
-            onClick={() => {
-              setIsPremium(!isPremium)
-              setNotice(isPremium ? 'Premium mode disabled (ads active).' : '✨ Gather Premium enabled: Ad-free streaming!')
-              setTimeout(() => setNotice(''), 3000)
-            }}
-            title="Toggle Ad-Free Premium"
-          >
-            <IconSparkles size={14} />
-            <span>{isPremium ? 'Premium' : 'Get Premium'}</span>
-          </button>
-
           <div className="yt-header-user-avatar">
             <UserAvatar avatarUrl={user.avatar_url} fallback={user.nickname || user.username} size={32} />
           </div>
@@ -1247,29 +1238,6 @@ export function WatchView({
           {/* Main Video Stream & Details */}
           <div className="yt-theater-main-col">
             <div className="yt-player-container">
-              {/* Skippable Pre-Roll Video Ad Simulation (Feature 7.1) */}
-              {adState.active && (
-                <div className="yt-ad-overlay">
-                  <div className="yt-ad-badge">Ad • 1 of 1</div>
-                  <div className="yt-ad-message">
-                    Stream will begin shortly. Support creators with Gather Premium.
-                  </div>
-                  {adState.canSkip ? (
-                    <button
-                      type="button"
-                      className="yt-ad-skip-btn"
-                      onClick={() => setAdState(prev => ({ ...prev, active: false, hasSkipped: true }))}
-                    >
-                      Skip Ad
-                    </button>
-                  ) : (
-                    <div className="yt-ad-countdown-pill">
-                      Skip in {adState.countdown}s
-                    </div>
-                  )}
-                </div>
-              )}
-
               {/* Age Restriction Warning Gate (Image 1, Module 14: Moderation) */}
               {(activeWatchPost.title.toLowerCase().includes('18+') || activeWatchPost.title.toLowerCase().includes('mature')) && !ageWarningDismissed && (
                 <div className="yt-age-warning-overlay">
@@ -1515,15 +1483,6 @@ export function WatchView({
                     </button>
                   )}
                 </div>
-
-                {/* Join Channel Membership (Feature 7.2) */}
-                <button
-                  type="button"
-                  className="yt-btn-join-membership"
-                  onClick={() => setIsMembershipModalOpen(true)}
-                >
-                  Join
-                </button>
               </div>
 
               {/* Engagement Controls: Like/Dislike, Share, Download, Super Thanks, Playlists, Transcript, Report */}
@@ -2058,12 +2017,12 @@ export function WatchView({
             </form>
           </div>
         </div>
-      ) : activeTab === 'library' ? (
+      ) : activeTab === 'library' || (activeTab === 'studio' && !hasOwnChannel) ? (
         /* =========================================================
-           VIEW MODE 4: LIBRARY (HISTORY, WATCH LATER, PLAYLISTS, OFFLINE) (Feature 4.4 & 1.5)
+           VIEW MODE 4: WATCH SETTINGS / LIBRARY (HISTORY, WATCH LIST, LIBRARY)
            ========================================================= */
         <div className="yt-library-layout">
-          {/* Library Sub-nav */}
+          {/* Settings / Library Sub-nav */}
           <div className="yt-library-sidebar">
             <button
               type="button"
@@ -2071,7 +2030,7 @@ export function WatchView({
               onClick={() => setLibrarySection('history')}
             >
               <IconClock size={16} />
-              <span>Watch History ({watchHistory.length})</span>
+              <span>History ({watchHistory.length})</span>
             </button>
             <button
               type="button"
@@ -2079,7 +2038,7 @@ export function WatchView({
               onClick={() => setLibrarySection('later')}
             >
               <IconBookmark size={16} />
-              <span>Watch Later ({watchLaterIds.length})</span>
+              <span>Watch List ({watchLaterIds.length})</span>
             </button>
             <button
               type="button"
@@ -2087,7 +2046,7 @@ export function WatchView({
               onClick={() => setLibrarySection('playlists')}
             >
               <IconListPlus size={16} />
-              <span>Playlists ({playlists.length})</span>
+              <span>Library ({playlists.length})</span>
             </button>
             <button
               type="button"
@@ -2097,6 +2056,17 @@ export function WatchView({
               <IconDownload size={16} />
               <span>Offline Downloads ({offlineDownloads.length})</span>
             </button>
+            {!hasOwnChannel && (
+              <button
+                type="button"
+                className="yt-btn-primary"
+                style={{ marginTop: '12px', width: '100%', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                onClick={() => setIsOpenPageModal(true)}
+              >
+                <IconPlus size={15} />
+                <span>Create a Channel</span>
+              </button>
+            )}
           </div>
 
           {/* Library Content Pane */}
@@ -2343,18 +2313,29 @@ export function WatchView({
             )}
           </div>
         </div>
-      ) : activeTab === 'studio' ? (
+      ) : activeTab === 'studio' && hasOwnChannel ? (
         /* =========================================================
-           VIEW MODE 5: CREATOR STUDIO & ANALYTICS (Feature 5.1, 5.2, 5.3)
+           VIEW MODE 5: CREATOR DASHBOARD & ANALYTICS (Feature 5.1, 5.2, 5.3)
            ========================================================= */
         <div className="yt-studio-layout">
           {/* Studio Left Sidebar */}
           <aside className="yt-studio-sidebar">
-            <div className="yt-studio-user-card">
-              <UserAvatar avatarUrl={user.avatar_url} fallback={user.nickname || user.username} size={48} />
-              <strong>{user.nickname || user.username}</strong>
-              <small>Creator Studio</small>
-            </div>
+            {(() => {
+              const activeDashboardChannel =
+                ownedChannels.find(c => c.slug === selectedChannelSlug) || ownedChannels[0]
+              const channelDisplayName = activeDashboardChannel?.name || user.nickname || user.username
+              return (
+                <div className="yt-studio-user-card">
+                  <UserAvatar
+                    avatarUrl={activeDashboardChannel?.avatar_url || user.avatar_url}
+                    fallback={channelDisplayName}
+                    size={48}
+                  />
+                  <strong>{channelDisplayName}</strong>
+                  <small>Creator Dashboard</small>
+                </div>
+              )
+            })()}
 
             <nav className="yt-studio-nav">
               <button
@@ -2420,6 +2401,17 @@ export function WatchView({
               >
                 <IconServer size={16} />
                 <span>Media Pipeline</span>
+              </button>
+              <button
+                type="button"
+                className={`yt-studio-nav-btn danger ${studioTab === 'delete' ? 'active' : ''}`}
+                onClick={() => {
+                  setDeleteConfirmSlug('')
+                  setStudioTab('delete')
+                }}
+              >
+                <IconTrash size={16} />
+                <span>Delete Channel</span>
               </button>
             </nav>
           </aside>
@@ -2710,6 +2702,105 @@ export function WatchView({
                   </table>
                 </div>
               </div>
+            ) : studioTab === 'delete' ? (
+              (() => {
+                const targetChannel =
+                  ownedChannels.find(c => c.slug === selectedChannelSlug) || ownedChannels[0]
+                const channelVideosCount = targetChannel
+                  ? posts.filter(p => p.community.slug === targetChannel.slug).length
+                  : 0
+                const isConfirmed =
+                  Boolean(targetChannel) &&
+                  deleteConfirmSlug.trim().toLowerCase() === targetChannel.slug.toLowerCase()
+
+                return (
+                  <div className="yt-studio-security-pane">
+                    <div className="yt-studio-pane-header">
+                      <div>
+                        <h2>Delete Channel</h2>
+                        <small>Permanent channel removal and complete data erasure</small>
+                      </div>
+                    </div>
+
+                    {targetChannel ? (
+                      <div className="yt-danger-zone-card">
+                        <div className="yt-danger-header">
+                          <div className="yt-danger-icon-box">
+                            <IconAlertTriangle size={22} />
+                          </div>
+                          <div className="yt-danger-channel-meta">
+                            <div className="yt-danger-title-row">
+                              <h3>{targetChannel.name}</h3>
+                              <span className="yt-danger-handle-pill">@{targetChannel.slug}</span>
+                            </div>
+                            <p>
+                              This action is permanent and irreversible. Once deleted, this channel and all of its media cannot be recovered.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="yt-danger-stats-row">
+                          <div className="yt-danger-stat-pill">
+                            <IconPlay size={14} />
+                            <span><strong>{channelVideosCount}</strong> {channelVideosCount === 1 ? 'Video & Reel' : 'Videos & Reels'}</span>
+                          </div>
+                          <div className="yt-danger-stat-pill">
+                            <IconBell size={14} />
+                            <span><strong>{targetChannel.member_count || 1}</strong> {(targetChannel.member_count || 1) === 1 ? 'Subscriber' : 'Subscribers'}</span>
+                          </div>
+                        </div>
+
+                        <div className="yt-danger-checklist">
+                          <div className="yt-danger-checklist-title">What will be permanently deleted:</div>
+                          <ul>
+                            <li>All uploaded videos, reels, thumbnails, and media files</li>
+                            <li>All comments, replies, likes, reactions, and view analytics</li>
+                            <li>Channel handle <code>@{targetChannel.slug}</code>, banner, avatar, and subscriber list</li>
+                          </ul>
+                        </div>
+
+                        <div className="yt-danger-confirm-box">
+                          <label htmlFor="delete-channel-confirm-input">
+                            To confirm, type <code>{targetChannel.slug}</code> below:
+                          </label>
+                          <div className="yt-danger-confirm-row">
+                            <input
+                              id="delete-channel-confirm-input"
+                              type="text"
+                              className="yt-form-input"
+                              placeholder={`Type "${targetChannel.slug}"`}
+                              value={deleteConfirmSlug}
+                              onChange={e => setDeleteConfirmSlug(e.target.value)}
+                              disabled={isDeletingChannel}
+                              autoComplete="off"
+                            />
+                            <button
+                              type="button"
+                              className="yt-btn-secondary"
+                              disabled={isDeletingChannel}
+                              onClick={() => {
+                                setDeleteConfirmSlug('')
+                                setStudioTab('analytics')
+                              }}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              className="yt-danger-delete-btn"
+                              disabled={!isConfirmed || isDeletingChannel}
+                              onClick={() => void handleDeleteChannel(targetChannel)}
+                            >
+                              <IconTrash size={15} />
+                              <span>{isDeletingChannel ? 'Deleting...' : 'Delete Channel Permanently'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                )
+              })()
             ) : studioTab === 'pipeline' ? (
               /* Dedicated Media Pipeline & Transcoding Architecture (Image 2) */
               <div className="yt-studio-pipeline-pane">
@@ -2952,7 +3043,25 @@ export function WatchView({
            ========================================================= */
         <div className="yt-channel-page-layout">
           {(() => {
-            const currentSlug = selectedChannelSlug || (pages[0]?.slug || posts[0]?.community.slug)
+            const currentSlug = selectedChannelSlug || (hasOwnChannel ? ownedChannels[0].slug : null)
+            if (!currentSlug) {
+              return (
+                <div className="yt-channel-empty-card" style={{ maxWidth: '520px', margin: '48px auto', textAlign: 'center', padding: '36px 28px', borderRadius: '16px', background: 'var(--paper)', border: '1px solid var(--line)' }}>
+                  <IconPlay size={36} />
+                  <h2 style={{ marginTop: '12px' }}>No Channel Created Yet</h2>
+                  <p style={{ color: 'var(--muted)', margin: '8px 0 20px' }}>
+                    Create your own Watch channel to unlock your Creator Dashboard, upload videos, and manage content.
+                  </p>
+                  <button
+                    type="button"
+                    className="yt-btn-primary"
+                    onClick={() => setIsOpenPageModal(true)}
+                  >
+                    + Create a Channel
+                  </button>
+                </div>
+              )
+            }
             const channelComm = pages.find(p => p.slug === currentSlug) || posts.find(p => p.community.slug === currentSlug)?.community
             const channelPosts = posts.filter(p => p.community.slug === currentSlug)
             const isSubscribed = currentSlug ? !!subscribedSlugs[currentSlug] : false
@@ -2994,13 +3103,6 @@ export function WatchView({
                         onClick={() => currentSlug && handleToggleSubscribe(currentSlug)}
                       >
                         {isSubscribed ? 'Subscribed' : 'Subscribe'}
-                      </button>
-                      <button
-                        type="button"
-                        className="yt-btn-join-membership"
-                        onClick={() => setIsMembershipModalOpen(true)}
-                      >
-                        Join
                       </button>
                       <button
                         type="button"
@@ -3584,73 +3686,6 @@ export function WatchView({
       )}
 
       {/* =========================================================
-          MODAL 4: CHANNEL MEMBERSHIP TIERS (Feature 7.2)
-          ========================================================= */}
-      {isMembershipModalOpen && (
-        <div className="yt-modal-backdrop" onClick={() => setIsMembershipModalOpen(false)}>
-          <div className="yt-modal-card" onClick={e => e.stopPropagation()}>
-            <div className="yt-modal-header">
-              <h3>Join Channel Membership</h3>
-              <button type="button" className="yt-modal-close-btn" onClick={() => setIsMembershipModalOpen(false)}><IconClose size={18} /></button>
-            </div>
-            <div className="yt-membership-tiers-grid">
-              <div
-                className={`yt-tier-card ${membershipTier === 'bronze' ? 'selected' : ''}`}
-                onClick={() => setMembershipTier('bronze')}
-              >
-                <h4>Bronze Supporter</h4>
-                <div className="yt-tier-price">$1.99 / month</div>
-                <ul>
-                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Loyalty badges by your name</li>
-                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Custom channel perks</li>
-                </ul>
-              </div>
-              <div
-                className={`yt-tier-card ${membershipTier === 'silver' ? 'selected' : ''}`}
-                onClick={() => setMembershipTier('silver')}
-              >
-                <h4>Silver Insider</h4>
-                <div className="yt-tier-price">$4.99 / month</div>
-                <ul>
-                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />All Bronze perks</li>
-                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Early access to new videos</li>
-                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Members-only live chats</li>
-                </ul>
-              </div>
-              <div
-                className={`yt-tier-card ${membershipTier === 'gold' ? 'selected' : ''}`}
-                onClick={() => setMembershipTier('gold')}
-              >
-                <h4>Gold VIP</h4>
-                <div className="yt-tier-price">$9.99 / month</div>
-                <ul>
-                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />All Silver perks</li>
-                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Direct monthly Q&A</li>
-                  <li><IconCheck size={12} className="inline mr-1 text-emerald-500" />Video credits shout-out</li>
-                </ul>
-              </div>
-            </div>
-            <div className="yt-modal-footer">
-              <button type="button" className="yt-btn-secondary" onClick={() => setIsMembershipModalOpen(false)}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="yt-btn-primary"
-                onClick={() => {
-                  setIsMembershipModalOpen(false)
-                  setNotice(`Welcome! You are now a ${membershipTier.toUpperCase()} member! 🎖️`)
-                  setTimeout(() => setNotice(''), 3000)
-                }}
-              >
-                Join as {membershipTier.toUpperCase()}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================
           MODAL 5: CREATE PLAYLIST MODAL (Feature 4.4)
           ========================================================= */}
       {isCreatePlaylistOpen && (
@@ -3810,11 +3845,13 @@ export function WatchView({
                       'open',
                       pageCategory
                     )
+                    const createdSlug = pageSlug.trim()
                     setIsOpenPageModal(false)
                     setPageName('')
                     setPageSlug('')
                     setPageDescription('')
-                    setNotice('Channel created successfully! You can now upload videos.')
+                    setSelectedChannelSlug(createdSlug)
+                    setNotice('Channel created successfully! Your Dashboard is now unlocked.')
                     setTimeout(() => setNotice(''), 3000)
                     fetchAllData()
                   } catch (err) {

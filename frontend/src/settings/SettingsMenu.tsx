@@ -8,7 +8,8 @@ export function SettingsMenu({
   onThemeChange,
   onSignOut,
   onOpenShop,
-  onOpenPage,
+  onOpenChannel,
+  onCreateChannel,
   onOpenSettingsHub,
   hasUserShop,
 }: {
@@ -16,7 +17,8 @@ export function SettingsMenu({
   onThemeChange: (theme: Theme) => void
   onSignOut?: () => void
   onOpenShop?: () => void
-  onOpenPage?: () => void
+  onOpenChannel?: () => void
+  onCreateChannel?: () => void
   onOpenSettingsHub?: () => void
   hasUserShop?: boolean
 }) {
@@ -115,28 +117,55 @@ export function SettingsMenu({
                       <span className="settings-option-arrow">›</span>
                     </button>
 
-                    {/* Open a Page Button in Settings */}
-                    <button
-                      type="button"
-                      className="settings-option-row settings-option-page"
-                      onClick={() => {
-                        setOpen(false)
-                        onOpenPage?.()
-                      }}
-                    >
-                      <span className="settings-option-icon settings-option-page-icon">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                          <line x1="4" y1="22" x2="4" y2="15" />
-                        </svg>
-                      </span>
-                      <span>
-                        <strong className="shop-title-text">Open a Page</strong>
-                        <small>Create a Public or Private page & upload videos</small>
-                      </span>
-                      <span className="settings-shop-new-pill" style={{ background: '#e02424', color: '#fff' }}>NEW</span>
-                      <span className="settings-option-arrow">›</span>
-                    </button>
+                    {/* Channel Option in Settings */}
+                    {onOpenChannel && (
+                      <button
+                        type="button"
+                        className="settings-option-row settings-option-page"
+                        onClick={() => {
+                          setOpen(false)
+                          onOpenChannel()
+                        }}
+                      >
+                        <span className="settings-option-icon settings-option-page-icon">
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="2" y="7" width="20" height="15" rx="2" ry="2" />
+                            <polyline points="17 2 12 7 7 2" />
+                          </svg>
+                        </span>
+                        <span>
+                          <strong className="shop-title-text">Channel</strong>
+                          <small>Browse &amp; manage your Watch channels</small>
+                        </span>
+                        <span className="settings-option-arrow">›</span>
+                      </button>
+                    )}
+
+                    {/* Create a Channel Option in Settings */}
+                    {onCreateChannel && (
+                      <button
+                        type="button"
+                        className="settings-option-row settings-option-page"
+                        onClick={() => {
+                          setOpen(false)
+                          onCreateChannel()
+                        }}
+                      >
+                        <span className="settings-option-icon settings-option-page-icon">
+                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M23 7l-7 5 7 5V7z" />
+                            <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                            <line x1="8.5" y1="9" x2="8.5" y2="15" />
+                            <line x1="5.5" y1="12" x2="11.5" y2="12" />
+                          </svg>
+                        </span>
+                        <span>
+                          <strong className="shop-title-text">Create a Channel</strong>
+                          <small>Launch a new Watch channel &amp; upload videos</small>
+                        </span>
+                        <span className="settings-option-arrow">›</span>
+                      </button>
+                    )}
 
                     {/* Theme Option */}
                     <button className="settings-option-row" onClick={() => setPage('theme')}>
