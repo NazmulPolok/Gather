@@ -838,3 +838,34 @@ These entries summarize prior work and requests gathered before this maintenance
   - Strict TypeScript check (`npx tsc --noEmit --noUnusedLocals --noUnusedParameters`): **0 errors**.
   - Production build (`npm run build`): **0 errors**.
 
+---
+
+### Watch Engine Backend, Channel Lifecycle, Navigation & Responsive Fixes (2026-12-02)
+- **Removed Watch Premium & Paid Memberships (`frontend/src/videos/WatchView.tsx`, `frontend/src/styles.css`):**
+  - Removed the **Get Premium** / **Premium** header button, `gather_watch_premium` persistence, pre-roll ad simulation (`adState`, `.yt-ad-overlay`), and paid **Channel Membership** tier modals/buttons.
+- **Navigation & Settings Reorganization (`frontend/src/App.tsx`, `frontend/src/settings/SettingsMenu.tsx`, `frontend/src/videos/WatchView.tsx`, `frontend/src/styles.css`):**
+  - Added a **Create Channel** button beside **Settings** in the top header bar (`.fb-create-channel-btn`).
+  - Moved **Channel** into the **Settings** dropdown (`onOpenChannel` / `openChannelTrigger`) and removed the outer `Channel` tab from Watch's navigation bar.
+  - Added **Create a Channel** (`onCreateChannel`) inside the **Settings** dropdown.
+- **Watch Channel Gating, Settings vs. Creator Dashboard (`frontend/src/videos/WatchView.tsx`):**
+  - Removed pre-opened default channels for users without an owned channel (`ownedChannels`, `hasOwnChannel`) and removed the top-level `Library` tab next to `Shorts` / `Live`.
+  - Users without an owned channel see **Settings** (**History**, **Watch List**, **Library**, Offline Downloads, and **Create a Channel**); users with an owned channel unlock **Dashboard** displaying their channel's name/avatar and all creator tools (**Analytics**, **Content**, **Video Editor**, **Customization**, **Monetization**, **Security & Rights**, **Copyright & Claims**, **Media Pipeline**, and **Delete Channel**).
+- **Delete Channel & Danger Zone UI/UX (`backend/app/routers/feed.py`, `frontend/src/api/client.ts`, `frontend/src/videos/WatchView.tsx`, `frontend/src/styles.css`):**
+  - Added `DELETE /api/communities/{slug}` (and `/api/feed/communities/{slug}`) with owner/admin verification, disk media cleanup (`safe_delete_upload_file`), cascading DB deletion, and cache invalidation.
+  - Built an in-app **Danger Zone** confirmation card (`.yt-danger-zone-card`) with channel impact stats, deletion checklist, and typed `@handle` confirmation.
+- **Channel Media on Creation, Unique Handles & Privacy (`backend/app/routers/feed.py`, `backend/app/routers/watch.py`, `frontend/src/api/client.ts`, `frontend/src/videos/WatchView.tsx`):**
+  - Added **Channel Profile Picture (1:1)** and **Channel Cover Picture (Wide Banner)** upload pickers with live previews in the Create Channel modal, rendering them on the Channel Profile view.
+  - Enforced unique lowercase channel handles (`slug`) on creation and added `GET /api/watch/channels/check-handle` for live availability checks.
+  - Restricted `@handle` visibility strictly to channel creators and admins (`isChannelOwnerOrAdmin`).
+- **Full Watch Backend (`backend/app/models/watch.py`, `backend/app/schemas/watch.py`, `backend/app/routers/watch.py`, `backend/migrations/versions/0020_watch_engine.py`, `backend/app/main.py`):**
+  - Added tables `watch_subscriptions`, `watch_history`, `watch_later`, `watch_playlists`, `watch_playlist_items`, and `watch_super_thanks` (Alembic revision `0020_watch_engine`).
+  - Mounted `/api/watch` endpoints for subscriptions, bell levels, watch history, Watch Later, playlists, channel updates, Super Thanks, and real DB-aggregated creator analytics, wired into `frontend/src/api/client.ts` and `WatchView.tsx`.
+- **Global Scrolling & Responsive Layout (`frontend/src/styles.css`):**
+  - Unlocked vertical mouse-wheel scrolling on `body` and `.app-frame` (`overflow-x: clip; overflow-y: auto`), made `.site-header.fb-site-header` sticky, preserved independent scrolling inside Chat's `.workspace`, and added responsive header breakpoints (`1180px`, `960px`, `768px`, `520px`).
+- **Verification:**
+  - `alembic upgrade head`: `0020_watch_engine (head)`.
+  - Backend `/docs` and `/api/watch/*` OpenAPI routes verified live on `http://localhost:8000` (HTTP `200`).
+  - `npx tsc --noEmit --noUnusedLocals --noUnusedParameters`: **0 errors**.
+  - `npm run build`: **0 errors**.
+
+

@@ -414,6 +414,7 @@ export function WatchView({
   // Core Data
   const [pages, setPages] = useState<CommunitySummary[]>([])
   const [posts, setPosts] = useState<PostItem[]>([])
+  const [watchAnalytics, setWatchAnalytics] = useState<Awaited<ReturnType<typeof api.getWatchAnalytics>> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -593,11 +594,33 @@ export function WatchView({
   const [pageSlug, setPageSlug] = useState('')
   const [pageCategory, setPageCategory] = useState('Tech & Gadgets')
   const [pageDescription, setPageDescription] = useState('')
+  const [pageAvatarFile, setPageAvatarFile] = useState<File | null>(null)
+  const [pageAvatarPreview, setPageAvatarPreview] = useState<string | null>(null)
+  const [pageBannerFile, setPageBannerFile] = useState<File | null>(null)
+  const [pageBannerPreview, setPageBannerPreview] = useState<string | null>(null)
+  const [handleAvailability, setHandleAvailability] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle')
   const [submittingPage, setSubmittingPage] = useState(false)
   const [pageError, setPageError] = useState('')
 
   const videoElementRef = useRef<HTMLVideoElement>(null)
   const videoInputRef = useRef<HTMLInputElement>(null)
+  const pageAvatarInputRef = useRef<HTMLInputElement>(null)
+  const pageBannerInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const trimmed = pageSlug.trim()
+    if (!isOpenPageModal || !trimmed) {
+      setHandleAvailability('idle')
+      return
+    }
+    setHandleAvailability('checking')
+    const timer = setTimeout(() => {
+      api.checkChannelHandle(token, trimmed)
+        .then(res => setHandleAvailability(res.available ? 'available' : 'taken'))
+        .catch(() => setHandleAvailability('idle'))
+    }, 280)
+    return () => clearTimeout(timer)
+  }, [isOpenPageModal, pageSlug, token])
 
   // Trigger from Settings
   useEffect(() => {
@@ -644,12 +667,54 @@ export function WatchView({
     setLoading(true)
     setError('')
     try {
-      const [loadedPages, loadedFeed] = await Promise.all([
+      const [
+        loadedPages,
+        loadedFeed,
+        loadedSubs,
+        loadedHistory,
+        loadedLater,
+        loadedPlaylists,
+        loadedAnalytics,
+      ] = await Promise.all([
         api.getCommunities(token),
         api.getNewsFeed(token, { limit: 100, source: 'watch' }),
+        api.getWatchSubscriptions(token).catch(() => []),
+        api.getWatchHistory(token).catch(() => []),
+        api.getWatchLater(token).catch(() => []),
+        api.getWatchPlaylists(token).catch(() => []),
+        api.getWatchAnalytics(token).catch(() => null),
       ])
       setPages(loadedPages)
       setPosts(loadedFeed)
+      setWatchAnalytics(loadedAnalytics)
+
+      if (loadedSubs.length > 0) {
+        const subsMap: Record<string, 'all' | 'personalized' | 'none'> = {}
+        for (const s of loadedSubs) subsMap[s.slug] = s.notification_level
+        setSubscribedSlugs(subsMap)
+      }
+      if (loadedHistory.length > 0) {
+        setWatchHistory(
+          loadedHistory.map(h => ({
+            postId: h.post_id,
+            watchedAt: new Date(h.watched_at).getTime(),
+            progress: h.progress,
+          }))
+        )
+      }
+      if (loadedLater.length > 0) {
+        setWatchLaterIds(loadedLater)
+      }
+      if (loadedPlaylists.length > 0) {
+        setPlaylists(
+          loadedPlaylists.map(pl => ({
+            id: String(pl.id),
+            name: pl.name,
+            postIds: pl.post_ids,
+          }))
+        )
+      }
+
       if (loadedPages.length > 0 && !uploadTargetSlug) {
         const allowedPage = loadedPages.find(p => p.can_upload_video) || loadedPages[0]
         setUploadTargetSlug(allowedPage.slug)
@@ -672,6 +737,7 @@ export function WatchView({
       const filtered = prev.filter(item => item.postId !== post.id)
       return [{ postId: post.id, watchedAt: Date.now(), progress }, ...filtered].slice(0, 50)
     })
+    api.recordWatchHistory(token, post.id, progress, Math.round(currentSec)).catch(() => {})
   }
 
   // Handle Video Selection & Start Playing
@@ -716,7 +782,7 @@ export function WatchView({
   }
 
   // Channel Subscription with Bell Notifications
-  const handleToggleSubscribe = (channelSlug: string) => {
+  const handleToggleSubscribe = async (channelSlug: string) => {
     setSubscribedSlugs(prev => {
       const next = { ...prev }
       if (next[channelSlug]) {
@@ -729,6 +795,9 @@ export function WatchView({
       return next
     })
     setTimeout(() => setNotice(''), 3000)
+    try {
+      await api.toggleWatchSubscription(token, channelSlug)
+    } catch {}
   }
 
   // Download for Offline Play (Feature 1.5)
@@ -768,6 +837,7 @@ export function WatchView({
       }
     })
     setTimeout(() => setNotice(''), 3000)
+    api.toggleWatchLater(token, postId).catch(() => {})
   }
 
   // Video Management Handlers (Module 3: Video Edit & Delete)
@@ -854,6 +924,10 @@ export function WatchView({
       if (pl.id !== playlistId) return pl
       return { ...pl, postIds: pl.postIds.filter(id => id !== postId) }
     }))
+    const numericId = Number(playlistId)
+    if (!Number.isNaN(numericId)) {
+      api.toggleWatchPlaylistItem(token, numericId, postId).catch(() => {})
+    }
     setNotice('Video removed from playlist.')
     setTimeout(() => setNotice(''), 2500)
   }
@@ -867,6 +941,10 @@ export function WatchView({
       setTimeout(() => setNotice(''), 2500)
       return { ...pl, postIds: newPostIds }
     }))
+    const numericId = Number(playlistId)
+    if (!Number.isNaN(numericId)) {
+      api.toggleWatchPlaylistItem(token, numericId, postId).catch(() => {})
+    }
   }
 
   // Copyright Dispute Submission (Module 13: Copyright & Content ID)
@@ -961,6 +1039,9 @@ export function WatchView({
       created_at: new Date().toISOString(),
     }
     setCommentsList(prev => [fakeComment, ...prev])
+    if (activeWatchPost) {
+      api.createSuperThanks(token, activeWatchPost.id, Number(superThanksAmount) || 5, msg).catch(() => {})
+    }
     setIsSuperThanksOpen(false)
     setSuperThanksMessage('')
     setNotice(`Thank you! Your $${superThanksAmount} Super Chat was sent! 🎉`)
@@ -1838,7 +1919,11 @@ export function WatchView({
                         <div className="yt-short-avatar-circle">
                           {(currentShort.community.name || currentShort.community.slug)[0].toUpperCase()}
                         </div>
-                        <strong className="yt-short-channel-handle">@{currentShort.community.slug}</strong>
+                        <strong className="yt-short-channel-handle">
+                          {currentShort.community.is_admin || currentShort.community.creator_username === user.username
+                            ? `@${currentShort.community.slug}`
+                            : currentShort.community.name}
+                        </strong>
                         <button
                           type="button"
                           className="yt-btn-short-subscribe"
@@ -2078,7 +2163,11 @@ export function WatchView({
                   <button
                     type="button"
                     className="yt-lib-clear-btn"
-                    onClick={() => { setWatchHistory([]); setNotice('Watch history cleared.') }}
+                    onClick={() => {
+                      setWatchHistory([])
+                      api.clearWatchHistory(token).catch(() => {})
+                      setNotice('Watch history cleared.')
+                    }}
                   >
                     Clear All History
                   </button>
@@ -2200,6 +2289,10 @@ export function WatchView({
                           className="yt-lib-delete-btn"
                           onClick={() => {
                             if (window.confirm('Delete this playlist?')) {
+                              const numericId = Number(selectedPlaylistId)
+                              if (!Number.isNaN(numericId)) {
+                                api.deleteWatchPlaylist(token, numericId).catch(() => {})
+                              }
                               setPlaylists(prev => prev.filter(p => p.id !== selectedPlaylistId))
                               setSelectedPlaylistId(null)
                               setNotice('Playlist deleted.')
@@ -2441,23 +2534,23 @@ export function WatchView({
                 <div className="yt-analytics-metrics-grid">
                   <div className="yt-metric-card">
                     <span className="yt-metric-title">Views</span>
-                    <strong className="yt-metric-val">42.8K</strong>
-                    <span className="yt-metric-change positive">↑ 18% vs previous period</span>
+                    <strong className="yt-metric-val">{formatViews(watchAnalytics?.total_views ?? 0).replace(' views', '')}</strong>
+                    <span className="yt-metric-change positive">{watchAnalytics?.total_videos ?? 0} published videos</span>
                   </div>
                   <div className="yt-metric-card">
-                    <span className="yt-metric-title">Watch Time (Hours)</span>
-                    <strong className="yt-metric-val">1,240.5</strong>
-                    <span className="yt-metric-change positive">↑ 24% vs previous period</span>
+                    <span className="yt-metric-title">Likes &amp; Comments</span>
+                    <strong className="yt-metric-val">{(watchAnalytics?.total_likes ?? 0) + (watchAnalytics?.total_comments ?? 0)}</strong>
+                    <span className="yt-metric-change positive">{watchAnalytics?.total_likes ?? 0} likes • {watchAnalytics?.total_comments ?? 0} comments</span>
                   </div>
                   <div className="yt-metric-card">
                     <span className="yt-metric-title">Subscribers</span>
-                    <strong className="yt-metric-val">+348</strong>
-                    <span className="yt-metric-change positive">↑ 12% vs previous period</span>
+                    <strong className="yt-metric-val">{watchAnalytics?.total_subscribers ?? 0}</strong>
+                    <span className="yt-metric-change positive">{watchAnalytics?.channels_count ?? ownedChannels.length} {(watchAnalytics?.channels_count ?? ownedChannels.length) === 1 ? 'channel' : 'channels'}</span>
                   </div>
                   <div className="yt-metric-card">
-                    <span className="yt-metric-title">Estimated Revenue</span>
-                    <strong className="yt-metric-val">$184.50</strong>
-                    <span className="yt-metric-change positive">↑ 8% vs previous period</span>
+                    <span className="yt-metric-title">Super Thanks Revenue</span>
+                    <strong className="yt-metric-val">${(watchAnalytics?.total_super_thanks ?? 0).toFixed(2)}</strong>
+                    <span className="yt-metric-change positive">Real-time creator tips</span>
                   </div>
                 </div>
 
@@ -3065,11 +3158,26 @@ export function WatchView({
             const channelComm = pages.find(p => p.slug === currentSlug) || posts.find(p => p.community.slug === currentSlug)?.community
             const channelPosts = posts.filter(p => p.community.slug === currentSlug)
             const isSubscribed = currentSlug ? !!subscribedSlugs[currentSlug] : false
+            const isChannelOwnerOrAdmin = Boolean(
+              channelComm?.is_admin ||
+              (channelComm?.creator_username && channelComm.creator_username === user.username)
+            )
 
             return (
               <div className="yt-channel-page-content">
                 {/* Channel Banner */}
-                <div className="yt-channel-banner">
+                <div
+                  className="yt-channel-banner"
+                  style={
+                    channelComm?.banner_url
+                      ? {
+                          backgroundImage: `url("${getMediaUrl(channelComm.banner_url)}")`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                        }
+                      : undefined
+                  }
+                >
                   <div className="yt-channel-banner-overlay">
                     <span className="yt-banner-badge">Gather Official Creator Channel</span>
                   </div>
@@ -3077,8 +3185,16 @@ export function WatchView({
 
                 {/* Channel Header Profile Meta */}
                 <div className="yt-channel-header-row">
-                  <div className="yt-channel-avatar-xlarge">
-                    {(channelComm?.name || currentSlug || 'C')[0].toUpperCase()}
+                  <div className="yt-channel-avatar-xlarge" style={{ overflow: 'hidden' }}>
+                    {channelComm?.avatar_url ? (
+                      <img
+                        src={getMediaUrl(channelComm.avatar_url)}
+                        alt={channelComm.name}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    ) : (
+                      (channelComm?.name || currentSlug || 'C')[0].toUpperCase()
+                    )}
                   </div>
                   <div className="yt-channel-main-info">
                     <div className="yt-channel-title-row">
@@ -3086,8 +3202,12 @@ export function WatchView({
                       <span className="yt-verified-badge" title="Verified Creator"><IconCheck size={11} className="inline mr-1" />Verified Creator</span>
                     </div>
                     <div className="yt-channel-meta-stats">
-                      <span>@{currentSlug}</span>
-                      <span>•</span>
+                      {isChannelOwnerOrAdmin && (
+                        <>
+                          <span>@{currentSlug}</span>
+                          <span>•</span>
+                        </>
+                      )}
                       <span>{channelComm?.member_count || 1} {(channelComm?.member_count || 1) === 1 ? 'subscriber' : 'subscribers'}</span>
                       <span>•</span>
                       <span>{channelPosts.length} videos</span>
@@ -3124,8 +3244,9 @@ export function WatchView({
                     >
                       {Array.from(new Set(posts.map(p => p.community.slug))).map(slug => {
                         const name = posts.find(p => p.community.slug === slug)?.community.name || slug
+                        const canSeeHandle = ownedChannels.some(c => c.slug === slug)
                         return (
-                          <option key={slug} value={slug}>{name} (@{slug})</option>
+                          <option key={slug} value={slug}>{canSeeHandle ? `${name} (@${slug})` : name}</option>
                         )
                       })}
                     </select>
@@ -3713,11 +3834,21 @@ export function WatchView({
                 type="button"
                 className="yt-btn-primary"
                 disabled={!newPlaylistName.trim()}
-                onClick={() => {
-                  setPlaylists(prev => [
-                    ...prev,
-                    { id: Date.now().toString(), name: newPlaylistName.trim(), postIds: [] },
-                  ])
+                onClick={async () => {
+                  const name = newPlaylistName.trim()
+                  if (!name) return
+                  try {
+                    const created = await api.createWatchPlaylist(token, name)
+                    setPlaylists(prev => [
+                      ...prev,
+                      { id: String(created.id), name: created.name, postIds: created.post_ids },
+                    ])
+                  } catch {
+                    setPlaylists(prev => [
+                      ...prev,
+                      { id: Date.now().toString(), name, postIds: [] },
+                    ])
+                  }
                   setIsCreatePlaylistOpen(false)
                   setNewPlaylistName('')
                   setNotice('Playlist created!')
@@ -3776,6 +3907,106 @@ export function WatchView({
               <button type="button" className="yt-modal-close-btn" onClick={() => setIsOpenPageModal(false)}><IconClose size={18} /></button>
             </div>
             {pageError && <div className="yt-modal-error-alert">{pageError}</div>}
+
+            {/* Cover & Profile Picture Pickers */}
+            <div className="yt-form-group">
+              <label>Channel Cover Picture (Wide Banner)</label>
+              <div
+                onClick={() => pageBannerInputRef.current?.click()}
+                style={{
+                  height: '96px',
+                  borderRadius: '12px',
+                  border: '1px dashed var(--line)',
+                  background: pageBannerPreview
+                    ? `url("${pageBannerPreview}") center/cover no-repeat`
+                    : 'linear-gradient(135deg, #0f172a, #1d4ed8)',
+                  position: 'relative',
+                  cursor: 'pointer',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#fff',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                }}
+              >
+                <div style={{ position: 'absolute', inset: 0, background: 'rgba(15, 23, 42, 0.35)' }} />
+                <span style={{ position: 'relative', zIndex: 1 }}>
+                  {pageBannerFile ? `Cover: ${pageBannerFile.name}` : 'Click to upload cover picture'}
+                </span>
+              </div>
+              <input
+                ref={pageBannerInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={e => {
+                  const file = e.target.files?.[0]
+                  if (!file) return
+                  if (pageBannerPreview) URL.revokeObjectURL(pageBannerPreview)
+                  setPageBannerFile(file)
+                  setPageBannerPreview(URL.createObjectURL(file))
+                }}
+              />
+            </div>
+
+            <div className="yt-form-group">
+              <label>Channel Profile Picture (1:1)</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                <div
+                  onClick={() => pageAvatarInputRef.current?.click()}
+                  style={{
+                    width: '64px',
+                    height: '64px',
+                    borderRadius: '50%',
+                    border: '2px solid var(--line)',
+                    background: '#eff6ff',
+                    color: '#2563eb',
+                    overflow: 'hidden',
+                    display: 'grid',
+                    placeItems: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                    fontWeight: 800,
+                    fontSize: '20px',
+                  }}
+                >
+                  {pageAvatarPreview ? (
+                    <img src={pageAvatarPreview} alt="Channel avatar preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    (pageName.trim()[0] || 'C').toUpperCase()
+                  )}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <button
+                    type="button"
+                    className="yt-btn-secondary"
+                    style={{ padding: '6px 12px', fontSize: '12px' }}
+                    onClick={() => pageAvatarInputRef.current?.click()}
+                  >
+                    {pageAvatarFile ? 'Change Profile Picture' : 'Upload Profile Picture'}
+                  </button>
+                  <small style={{ color: 'var(--muted)', fontSize: '11px' }}>
+                    {pageAvatarFile ? pageAvatarFile.name : 'PNG, JPG, or WEBP'}
+                  </small>
+                </div>
+                <input
+                  ref={pageAvatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={e => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    if (pageAvatarPreview) URL.revokeObjectURL(pageAvatarPreview)
+                    setPageAvatarFile(file)
+                    setPageAvatarPreview(URL.createObjectURL(file))
+                  }}
+                />
+              </div>
+            </div>
+
             <div className="yt-form-group">
               <label>Channel Name</label>
               <input
@@ -3790,7 +4021,7 @@ export function WatchView({
               />
             </div>
             <div className="yt-form-group">
-              <label>Channel Handle (Unique URL Slug)</label>
+              <label>Channel Username / Handle (Unique &amp; Private to Owner/Admin)</label>
               <input
                 type="text"
                 placeholder="e.g. dhakastudio"
@@ -3798,6 +4029,30 @@ export function WatchView({
                 onChange={e => setPageSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
                 className="yt-form-input"
               />
+              {pageSlug.trim() && (
+                <small
+                  style={{
+                    display: 'block',
+                    marginTop: '4px',
+                    fontSize: '11.5px',
+                    fontWeight: 600,
+                    color:
+                      handleAvailability === 'taken'
+                        ? '#dc2626'
+                        : handleAvailability === 'available'
+                        ? '#16a34a'
+                        : 'var(--muted)',
+                  }}
+                >
+                  {handleAvailability === 'checking'
+                    ? 'Checking availability...'
+                    : handleAvailability === 'taken'
+                    ? `@${pageSlug.trim()} is already taken. Please choose another.`
+                    : handleAvailability === 'available'
+                    ? `@${pageSlug.trim()} is available (only visible to you & admins).`
+                    : ''}
+                </small>
+              )}
             </div>
             <div className="yt-form-group">
               <label>Category</label>
@@ -3831,12 +4086,12 @@ export function WatchView({
               <button
                 type="button"
                 className="yt-btn-primary"
-                disabled={submittingPage || !pageName.trim() || !pageSlug.trim()}
+                disabled={submittingPage || !pageName.trim() || !pageSlug.trim() || handleAvailability === 'taken'}
                 onClick={async () => {
                   setSubmittingPage(true)
                   setPageError('')
                   try {
-                    await api.createCommunity(
+                    const created = await api.createCommunity(
                       token,
                       pageName.trim(),
                       pageSlug.trim(),
@@ -3845,12 +4100,23 @@ export function WatchView({
                       'open',
                       pageCategory
                     )
-                    const createdSlug = pageSlug.trim()
+                    if (pageAvatarFile) {
+                      await api.uploadPageAvatar(token, created.slug, pageAvatarFile)
+                    }
+                    if (pageBannerFile) {
+                      await api.uploadPageBanner(token, created.slug, pageBannerFile)
+                    }
+                    if (pageAvatarPreview) URL.revokeObjectURL(pageAvatarPreview)
+                    if (pageBannerPreview) URL.revokeObjectURL(pageBannerPreview)
                     setIsOpenPageModal(false)
                     setPageName('')
                     setPageSlug('')
                     setPageDescription('')
-                    setSelectedChannelSlug(createdSlug)
+                    setPageAvatarFile(null)
+                    setPageAvatarPreview(null)
+                    setPageBannerFile(null)
+                    setPageBannerPreview(null)
+                    setSelectedChannelSlug(created.slug)
                     setNotice('Channel created successfully! Your Dashboard is now unlocked.')
                     setTimeout(() => setNotice(''), 3000)
                     fetchAllData()

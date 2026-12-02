@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
-from app.routers import auth, e2ee, feed, friends, groups, health, members, messages, notifications, settings as app_settings, shop
+from app.routers import auth, e2ee, feed, friends, groups, health, members, messages, notifications, settings as app_settings, shop, watch
 
 app = FastAPI(title="Group Chat API", version="0.1.0")
 
@@ -38,3 +38,4 @@ app.include_router(shop.router, prefix="/api/shop", tags=["shop"])
 app.include_router(friends.router, prefix="/api/friends", tags=["friends"])
 app.include_router(app_settings.router, prefix="/api/user", tags=["settings"])
 app.include_router(e2ee.router, prefix="/api/e2ee", tags=["e2ee"])
+app.include_router(watch.router, prefix="/api/watch", tags=["watch"])

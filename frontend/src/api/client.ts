@@ -830,4 +830,91 @@ export const api = {
     request<AuthUser[]>(`/api/friends/user/${identifier}`, {}, token),
   searchUsers: (token: string, query: string, limit: number = 20) =>
     request<UserSearchResult[]>(`/api/friends/search-users?q=${encodeURIComponent(query)}&limit=${limit}`, {}, token),
+
+  // Watch Engine APIs
+  checkChannelHandle: (token: string, slug: string) =>
+    request<{ available: boolean; slug: string }>(`/api/watch/channels/check-handle?slug=${encodeURIComponent(slug)}`, {}, token),
+  getWatchSubscriptions: (token: string) =>
+    request<Array<{ community_id: number; slug: string; notification_level: 'all' | 'personalized' | 'none' }>>('/api/watch/subscriptions', {}, token),
+  toggleWatchSubscription: (token: string, slug: string) =>
+    request<{ subscribed: boolean; slug: string; notification_level: 'all' | 'personalized' | 'none' | null }>(
+      `/api/watch/subscriptions/${encodeURIComponent(slug)}`,
+      { method: 'POST' },
+      token
+    ),
+  updateWatchSubscriptionBell: (token: string, slug: string, notification_level: 'all' | 'personalized' | 'none') =>
+    request<{ community_id: number; slug: string; notification_level: 'all' | 'personalized' | 'none' }>(
+      `/api/watch/subscriptions/${encodeURIComponent(slug)}`,
+      { method: 'PATCH', body: JSON.stringify({ notification_level }) },
+      token
+    ),
+  getWatchHistory: (token: string) =>
+    request<Array<{ post_id: number; progress: number; last_position_seconds: number; watched_at: string }>>('/api/watch/history', {}, token),
+  recordWatchHistory: (token: string, postId: number, progress: number, last_position_seconds: number) =>
+    request<{ post_id: number; progress: number; last_position_seconds: number; watched_at: string }>(
+      `/api/watch/history/${postId}`,
+      { method: 'POST', body: JSON.stringify({ progress, last_position_seconds }) },
+      token
+    ),
+  clearWatchHistory: (token: string) =>
+    request<{ status: string }>('/api/watch/history', { method: 'DELETE' }, token),
+  getWatchLater: (token: string) =>
+    request<number[]>('/api/watch/later', {}, token),
+  toggleWatchLater: (token: string, postId: number) =>
+    request<{ saved: boolean; post_id: number }>(`/api/watch/later/${postId}`, { method: 'POST' }, token),
+  getWatchPlaylists: (token: string) =>
+    request<Array<{ id: number; name: string; post_ids: number[]; created_at: string }>>('/api/watch/playlists', {}, token),
+  createWatchPlaylist: (token: string, name: string) =>
+    request<{ id: number; name: string; post_ids: number[]; created_at: string }>(
+      '/api/watch/playlists',
+      { method: 'POST', body: JSON.stringify({ name }) },
+      token
+    ),
+  deleteWatchPlaylist: (token: string, playlistId: number) =>
+    request<{ status: string; playlist_id: number }>(`/api/watch/playlists/${playlistId}`, { method: 'DELETE' }, token),
+  toggleWatchPlaylistItem: (token: string, playlistId: number, postId: number) =>
+    request<{ in_playlist: boolean; playlist_id: number; post_id: number }>(
+      `/api/watch/playlists/${playlistId}/items/${postId}`,
+      { method: 'POST' },
+      token
+    ),
+  updateWatchChannel: (
+    token: string,
+    slug: string,
+    data: { name?: string; description?: string; category?: string; privacy_type?: 'public' | 'private' }
+  ) =>
+    request<CommunitySummary>(
+      `/api/watch/channels/${encodeURIComponent(slug)}`,
+      { method: 'PATCH', body: JSON.stringify(data) },
+      token
+    ),
+  getWatchAnalytics: (token: string) =>
+    request<{
+      channels_count: number
+      total_videos: number
+      total_views: number
+      total_likes: number
+      total_comments: number
+      total_subscribers: number
+      total_super_thanks: number
+      top_videos: Array<{
+        post_id: number
+        title: string
+        channel_slug: string
+        channel_name: string
+        views_count: number
+        likes_count: number
+        comments_count: number
+      }>
+    }>('/api/watch/analytics', {}, token),
+  createSuperThanks: (token: string, postId: number, amount: number, message?: string) =>
+    request<{
+      id: number
+      post_id: number
+      sender_username: string
+      sender_name: string
+      amount: number
+      message: string | null
+      created_at: string
+    }>(`/api/watch/posts/${postId}/super-thanks`, { method: 'POST', body: JSON.stringify({ amount, message }) }, token),
 }

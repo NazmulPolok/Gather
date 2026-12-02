@@ -257,13 +257,17 @@ def create_community(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> CommunitySummary:
-    existing = db.scalar(select(Community).where(Community.slug == payload.slug))
+    normalized_slug = payload.slug.strip().lower()
+    existing = db.scalar(select(Community).where(Community.slug == normalized_slug))
     if existing:
-        raise HTTPException(status_code=400, detail=f"Community r/{payload.slug} already exists")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Channel username '@{normalized_slug}' is already taken. Please choose another.",
+        )
 
     community = Community(
         name=payload.name,
-        slug=payload.slug,
+        slug=normalized_slug,
         description=payload.description,
         privacy_type=payload.privacy_type or "public",
         join_rule=payload.join_rule or "open",

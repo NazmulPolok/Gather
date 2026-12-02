@@ -10,6 +10,14 @@ from app.models.post import Post, PostComment, PostReaction
 from app.models.settings import PostInteraction, SavedPost, UserSession, UserSettings
 from app.models.shop import Order, OrderItem, Product, Shop
 from app.models.user import User
+from app.models.watch import (
+    WatchHistory,
+    WatchLater,
+    WatchPlaylist,
+    WatchPlaylistItem,
+    WatchSubscription,
+    WatchSuperThanks,
+)
 
 __all__ = [
     "CallSession",
@@ -34,4 +42,10 @@ __all__ = [
     "UserE2EEKey",
     "UserSession",
     "UserSettings",
+    "WatchHistory",
+    "WatchLater",
+    "WatchPlaylist",
+    "WatchPlaylistItem",
+    "WatchSubscription",
+    "WatchSuperThanks",
 ]
