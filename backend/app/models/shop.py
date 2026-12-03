@@ -65,10 +65,18 @@ class Order(Base):
     shipping_city: Mapped[str] = mapped_column(String(100), nullable=False)
     payment_method: Mapped[str] = mapped_column(String(32), nullable=False, default="cod")
     status: Mapped[str] = mapped_column(String(32), default="Processing", nullable=False)
+    courier_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    tracking_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     user: Mapped["User"] = relationship("User", foreign_keys=[user_id])
     items: Mapped[list["OrderItem"]] = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan")
+    tracking_events: Mapped[list["OrderTrackingEvent"]] = relationship(
+        "OrderTrackingEvent",
+        back_populates="order",
+        cascade="all, delete-orphan",
+        order_by="OrderTrackingEvent.created_at.asc()",
+    )
 
 
 class OrderItem(Base):
@@ -84,3 +92,36 @@ class OrderItem(Base):
 
     order: Mapped["Order"] = relationship("Order", back_populates="items")
     product: Mapped["Product | None"] = relationship("Product", foreign_keys=[product_id])
+
+
+class CourierIntegration(Base):
+    __tablename__ = "courier_integrations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    integration_type: Mapped[str] = mapped_column(String(24), default="both", nullable=False)
+    api_base_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    api_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    api_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    webhook_token: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    outbound_webhook_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class OrderTrackingEvent(Base):
+    __tablename__ = "order_tracking_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), nullable=False, index=True)
+    courier_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    tracking_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    status: Mapped[str] = mapped_column(String(64), nullable=False)
+    location: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    source: Mapped[str] = mapped_column(String(24), default="webhook", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    order: Mapped["Order"] = relationship("Order", back_populates="tracking_events")

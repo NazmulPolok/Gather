@@ -219,6 +219,58 @@ class CourierTrackingResponse(BaseModel):
     checkpoints: list[CourierCheckpoint]
 
 
+class CourierIntegrationCreate(BaseModel):
+    provider_name: str = Field(..., min_length=2, max_length=80)
+    integration_type: str = Field(default="both", pattern="^(api|webhook|both)$")
+    api_base_url: str | None = Field(default=None, max_length=512)
+    api_key: str | None = Field(default=None, max_length=255)
+    api_secret: str | None = Field(default=None, max_length=255)
+    outbound_webhook_url: str | None = Field(default=None, max_length=512)
+    is_active: bool = True
+
+
+class CourierIntegrationUpdate(BaseModel):
+    provider_name: str | None = Field(default=None, min_length=2, max_length=80)
+    integration_type: str | None = Field(default=None, pattern="^(api|webhook|both)$")
+    api_base_url: str | None = Field(default=None, max_length=512)
+    api_key: str | None = Field(default=None, max_length=255)
+    api_secret: str | None = Field(default=None, max_length=255)
+    outbound_webhook_url: str | None = Field(default=None, max_length=512)
+    is_active: bool | None = None
+
+
+class CourierIntegrationResponse(BaseModel):
+    id: int
+    shop_id: int
+    provider_name: str
+    integration_type: str
+    api_base_url: str | None = None
+    api_key_masked: str | None = None
+    has_api_secret: bool = False
+    webhook_token: str
+    inbound_webhook_url: str
+    outbound_webhook_url: str | None = None
+    is_active: bool
+    last_synced_at: datetime | None = None
+    created_at: datetime
+
+
+class OrderTrackingPushRequest(BaseModel):
+    courier_name: str = Field(..., min_length=2, max_length=80)
+    tracking_id: str = Field(..., min_length=2, max_length=100)
+    status: str = Field(..., min_length=2, max_length=64)
+    location: str | None = Field(default=None, max_length=160)
+    description: str | None = Field(default=None, max_length=500)
+
+
+class CourierWebhookPayload(BaseModel):
+    order_code: str = Field(..., min_length=2, max_length=32)
+    tracking_id: str | None = Field(default=None, max_length=100)
+    status: str = Field(..., min_length=2, max_length=64)
+    location: str | None = Field(default=None, max_length=160)
+    description: str | None = Field(default=None, max_length=500)
+
+
 class PayoutRequest(BaseModel):
     amount: float = Field(..., gt=0)
     payout_method: str = Field(..., max_length=32)

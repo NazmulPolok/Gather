@@ -8,7 +8,7 @@ from app.models.notification import Notification
 from app.models.password_reset_otp import PasswordResetOTP
 from app.models.post import Post, PostComment, PostReaction
 from app.models.settings import PostInteraction, SavedPost, UserSession, UserSettings
-from app.models.shop import Order, OrderItem, Product, Shop
+from app.models.shop import CourierIntegration, Order, OrderItem, OrderTrackingEvent, Product, Shop
 from app.models.user import User
 from app.models.watch import (
     WatchHistory,
@@ -23,6 +23,7 @@ __all__ = [
     "CallSession",
     "Community",
     "CommunityMember",
+    "CourierIntegration",
     "Friendship",
     "Group",
     "Membership",
@@ -30,6 +31,7 @@ __all__ = [
     "Notification",
     "Order",
     "OrderItem",
+    "OrderTrackingEvent",
     "PasswordResetOTP",
     "Post",
     "PostComment",

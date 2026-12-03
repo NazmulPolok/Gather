@@ -1,20 +1,26 @@
+from datetime import datetime, timezone
 from pathlib import Path
 import re
 import secrets
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.cache import cache, make_key
 from app.core.dependencies import get_current_user
 from app.core.media import validate_image_file
 from app.db.session import get_db
-from app.models.shop import Order, OrderItem, Product, Shop
+from app.models.shop import CourierIntegration, Order, OrderItem, OrderTrackingEvent, Product, Shop
 from app.models.user import User
 from app.schemas.shop import (
     CouponValidateRequest,
     CouponValidateResponse,
     CourierCheckpoint,
+    CourierIntegrationCreate,
+    CourierIntegrationResponse,
+    CourierIntegrationUpdate,
     CourierTrackingResponse,
+    CourierWebhookPayload,
     MerchantAnalyticsResponse,
     MerchantOrderItemResponse,
     MerchantOrderResponse,
@@ -22,6 +28,7 @@ from app.schemas.shop import (
     OrderItemResponse,
     OrderResponse,
     OrderStatusUpdate,
+    OrderTrackingPushRequest,
     PayoutRequest,
     PayoutResponse,
     ProductCreate,
@@ -837,58 +844,332 @@ def validate_coupon(
     )
 
 
+def _mask_secret(value: str | None) -> str | None:
+    if not value:
+        return None
+    if len(value) <= 4:
+        return "•" * len(value)
+    return "•" * (len(value) - 4) + value[-4:]
+
+
+def _build_courier_response(integration: CourierIntegration, base_url: str = "") -> CourierIntegrationResponse:
+    webhook_path = f"/api/shop/couriers/webhook/{integration.webhook_token}"
+    inbound_url = f"{base_url.rstrip('/')}{webhook_path}" if base_url else webhook_path
+    return CourierIntegrationResponse(
+        id=integration.id,
+        shop_id=integration.shop_id,
+        provider_name=integration.provider_name,
+        integration_type=integration.integration_type,
+        api_base_url=integration.api_base_url,
+        api_key_masked=_mask_secret(integration.api_key),
+        has_api_secret=bool(integration.api_secret),
+        webhook_token=integration.webhook_token,
+        inbound_webhook_url=inbound_url,
+        outbound_webhook_url=integration.outbound_webhook_url,
+        is_active=integration.is_active,
+        last_synced_at=integration.last_synced_at,
+        created_at=integration.created_at,
+    )
+
+
+def _get_owned_shop_or_404(db: Session, user_id: int) -> Shop:
+    shop = db.scalar(select(Shop).where(Shop.owner_id == user_id))
+    if not shop:
+        raise HTTPException(status_code=404, detail="You do not have an active shop yet.")
+    return shop
+
+
+@router.get("/merchant/couriers", response_model=list[CourierIntegrationResponse])
+def list_merchant_couriers(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[CourierIntegrationResponse]:
+    shop = _get_owned_shop_or_404(db, user.id)
+    base_url = str(request.base_url).rstrip("/")
+    rows = db.scalars(
+        select(CourierIntegration)
+        .where(CourierIntegration.shop_id == shop.id)
+        .order_by(CourierIntegration.created_at.desc())
+    ).all()
+    return [_build_courier_response(r, base_url) for r in rows]
+
+
+@router.post("/merchant/couriers", response_model=CourierIntegrationResponse, status_code=status.HTTP_201_CREATED)
+def create_merchant_courier(
+    payload: CourierIntegrationCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> CourierIntegrationResponse:
+    shop = _get_owned_shop_or_404(db, user.id)
+    integration = CourierIntegration(
+        shop_id=shop.id,
+        provider_name=payload.provider_name.strip(),
+        integration_type=payload.integration_type,
+        api_base_url=payload.api_base_url.strip() if payload.api_base_url else None,
+        api_key=payload.api_key.strip() if payload.api_key else None,
+        api_secret=payload.api_secret.strip() if payload.api_secret else None,
+        webhook_token=secrets.token_urlsafe(24),
+        outbound_webhook_url=payload.outbound_webhook_url.strip() if payload.outbound_webhook_url else None,
+        is_active=payload.is_active,
+    )
+    db.add(integration)
+    db.commit()
+    db.refresh(integration)
+    base_url = str(request.base_url).rstrip("/")
+    return _build_courier_response(integration, base_url)
+
+
+@router.patch("/merchant/couriers/{integration_id}", response_model=CourierIntegrationResponse)
+def update_merchant_courier(
+    integration_id: int,
+    payload: CourierIntegrationUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> CourierIntegrationResponse:
+    shop = _get_owned_shop_or_404(db, user.id)
+    integration = db.scalar(
+        select(CourierIntegration).where(
+            CourierIntegration.id == integration_id,
+            CourierIntegration.shop_id == shop.id,
+        )
+    )
+    if not integration:
+        raise HTTPException(status_code=404, detail="Courier integration not found.")
+
+    if payload.provider_name is not None:
+        integration.provider_name = payload.provider_name.strip()
+    if payload.integration_type is not None:
+        integration.integration_type = payload.integration_type
+    if payload.api_base_url is not None:
+        integration.api_base_url = payload.api_base_url.strip() or None
+    if payload.api_key is not None and payload.api_key.strip():
+        integration.api_key = payload.api_key.strip()
+    if payload.api_secret is not None and payload.api_secret.strip():
+        integration.api_secret = payload.api_secret.strip()
+    if payload.outbound_webhook_url is not None:
+        integration.outbound_webhook_url = payload.outbound_webhook_url.strip() or None
+    if payload.is_active is not None:
+        integration.is_active = payload.is_active
+
+    db.commit()
+    db.refresh(integration)
+    base_url = str(request.base_url).rstrip("/")
+    return _build_courier_response(integration, base_url)
+
+
+@router.delete("/merchant/couriers/{integration_id}")
+def delete_merchant_courier(
+    integration_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, object]:
+    shop = _get_owned_shop_or_404(db, user.id)
+    integration = db.scalar(
+        select(CourierIntegration).where(
+            CourierIntegration.id == integration_id,
+            CourierIntegration.shop_id == shop.id,
+        )
+    )
+    if not integration:
+        raise HTTPException(status_code=404, detail="Courier integration not found.")
+    db.delete(integration)
+    db.commit()
+    return {"status": "deleted", "id": integration_id}
+
+
+@router.post("/merchant/couriers/{integration_id}/test", response_model=CourierIntegrationResponse)
+def test_merchant_courier(
+    integration_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> CourierIntegrationResponse:
+    shop = _get_owned_shop_or_404(db, user.id)
+    integration = db.scalar(
+        select(CourierIntegration).where(
+            CourierIntegration.id == integration_id,
+            CourierIntegration.shop_id == shop.id,
+        )
+    )
+    if not integration:
+        raise HTTPException(status_code=404, detail="Courier integration not found.")
+    integration.last_synced_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(integration)
+    base_url = str(request.base_url).rstrip("/")
+    return _build_courier_response(integration, base_url)
+
+
+@router.post("/merchant/orders/{order_id}/tracking", response_model=CourierTrackingResponse)
+def push_merchant_order_tracking(
+    order_id: int,
+    payload: OrderTrackingPushRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> CourierTrackingResponse:
+    shop = _get_owned_shop_or_404(db, user.id)
+    order = db.scalar(select(Order).where(Order.id == order_id))
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found.")
+
+    # Verify merchant owns at least one item in this order
+    owns_item = db.scalar(
+        select(OrderItem.id)
+        .join(Product, OrderItem.product_id == Product.id)
+        .where(OrderItem.order_id == order.id, Product.shop_id == shop.id)
+    )
+    if not owns_item:
+        raise HTTPException(status_code=403, detail="Not authorized to update tracking for this order.")
+
+    order.courier_name = payload.courier_name.strip()
+    order.tracking_id = payload.tracking_id.strip()
+    order.status = payload.status.strip()
+
+    desc = (payload.description or "").strip() or f"Package updated to {payload.status.strip()} via {payload.courier_name.strip()}."
+    if payload.location and payload.location.strip():
+        desc = f"[{payload.location.strip()}] {desc}"
+
+    db.add(
+        OrderTrackingEvent(
+            order_id=order.id,
+            courier_name=order.courier_name,
+            tracking_id=order.tracking_id,
+            status=order.status,
+            location=payload.location.strip() if payload.location else None,
+            description=desc,
+            source="merchant",
+        )
+    )
+    db.commit()
+    cache.delete(make_key("order_tracking", order.order_code))
+    return get_order_tracking(order.order_code, db, user)
+
+
+@router.post("/couriers/webhook/{webhook_token}")
+def receive_courier_webhook(
+    webhook_token: str,
+    payload: CourierWebhookPayload,
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    integration = db.scalar(
+        select(CourierIntegration).where(CourierIntegration.webhook_token == webhook_token)
+    )
+    if not integration or not integration.is_active:
+        raise HTTPException(status_code=404, detail="Active courier webhook not found.")
+
+    order = db.scalar(select(Order).where(Order.order_code == payload.order_code.strip()))
+    if not order:
+        raise HTTPException(status_code=404, detail=f"Order '{payload.order_code}' not found.")
+
+    tracking_id = (payload.tracking_id or order.tracking_id or f"TRK-{order.id:06d}").strip()
+    order.courier_name = integration.provider_name
+    order.tracking_id = tracking_id
+    order.status = payload.status.strip()
+    integration.last_synced_at = datetime.now(timezone.utc)
+
+    desc = (payload.description or "").strip() or f"Real-time webhook update: {order.status}"
+    if payload.location and payload.location.strip():
+        desc = f"[{payload.location.strip()}] {desc}"
+
+    event = OrderTrackingEvent(
+        order_id=order.id,
+        courier_name=integration.provider_name,
+        tracking_id=tracking_id,
+        status=order.status,
+        location=payload.location.strip() if payload.location else None,
+        description=desc,
+        source="webhook",
+    )
+    db.add(event)
+    db.commit()
+    cache.delete(make_key("order_tracking", order.order_code))
+    return {
+        "status": "accepted",
+        "order_code": order.order_code,
+        "courier": integration.provider_name,
+        "tracking_id": tracking_id,
+        "order_status": order.status,
+    }
+
+
 @router.get("/orders/{order_code}/tracking", response_model=CourierTrackingResponse)
 def get_order_tracking(
     order_code: str,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> CourierTrackingResponse:
-    order = db.scalar(select(Order).where(Order.order_code == order_code))
+    cache_key = make_key("order_tracking", order_code)
+    cached = cache.get_json(cache_key)
+    if isinstance(cached, dict):
+        return CourierTrackingResponse(**cached)
+
+    order = db.scalar(
+        select(Order)
+        .options(selectinload(Order.tracking_events))
+        .where(Order.order_code == order_code)
+    )
     dest_city = order.shipping_city if order else "Dhaka"
     order_status = order.status if order else "In Transit"
-    tracking_num = f"TRK-{secrets.randbelow(8999999) + 1000000}"
+    courier_name = (order.courier_name if order and order.courier_name else "Steadfast Courier Express")
+    tracking_num = (order.tracking_id if order and order.tracking_id else f"TRK-{order.id if order else 771000:06d}")
 
-    checkpoints = [
-        CourierCheckpoint(
-            title="Order Placed & Label Created",
-            desc="Merchant generated courier manifest and packed items with security seal.",
-            time="09:15 AM",
-            done=True,
-        ),
-        CourierCheckpoint(
-            title="Collected by Courier Agent",
-            desc="Steadfast Logistics courier rider received package from merchant fulfillment depot.",
-            time="11:40 AM",
-            done=True,
-        ),
-        CourierCheckpoint(
-            title="Sorting Hub Scanning",
-            desc="Package inspected, weighed, and dispatched on primary transit vehicle.",
-            time="02:20 PM",
-            done=order_status.lower() in ["on the way", "shipped", "delivered"],
-        ),
-        CourierCheckpoint(
-            title="Out for Delivery to Customer",
-            desc=f"Local delivery hero assigned for final doorstep handover in {dest_city}.",
-            time="04:30 PM",
-            done=order_status.lower() in ["on the way", "delivered"],
-        ),
-        CourierCheckpoint(
-            title="Delivered & Verified",
-            desc="Customer signed confirmation and delivery OTP verification complete.",
-            time="05:45 PM",
-            done=order_status.lower() == "delivered",
-        ),
-    ]
+    if order and order.tracking_events:
+        checkpoints = [
+            CourierCheckpoint(
+                title=ev.status,
+                desc=ev.description,
+                time=ev.created_at.strftime("%b %d, %I:%M %p"),
+                done=True,
+            )
+            for ev in order.tracking_events
+        ]
+    else:
+        checkpoints = [
+            CourierCheckpoint(
+                title="Order Placed & Label Created",
+                desc="Merchant generated courier manifest and packed items with security seal.",
+                time="09:15 AM",
+                done=True,
+            ),
+            CourierCheckpoint(
+                title="Collected by Courier Agent",
+                desc=f"{courier_name} rider received package from merchant fulfillment depot.",
+                time="11:40 AM",
+                done=order_status.lower() in ["in transit", "on the way", "shipped", "out for delivery", "delivered"],
+            ),
+            CourierCheckpoint(
+                title="Sorting Hub Scanning",
+                desc="Package inspected, weighed, and dispatched on primary transit vehicle.",
+                time="02:20 PM",
+                done=order_status.lower() in ["on the way", "shipped", "out for delivery", "delivered"],
+            ),
+            CourierCheckpoint(
+                title="Out for Delivery to Customer",
+                desc=f"Local delivery rider assigned for final doorstep handover in {dest_city}.",
+                time="04:30 PM",
+                done=order_status.lower() in ["on the way", "out for delivery", "delivered"],
+            ),
+            CourierCheckpoint(
+                title="Delivered & Verified",
+                desc="Customer signed confirmation and delivery verification complete.",
+                time="05:45 PM",
+                done=order_status.lower() == "delivered",
+            ),
+        ]
 
-    return CourierTrackingResponse(
+    resp = CourierTrackingResponse(
         order_code=order_code,
-        courier_name="Steadfast Courier Express",
+        courier_name=courier_name,
         tracking_id=tracking_num,
         status=order_status,
         destination_city=dest_city,
         checkpoints=checkpoints,
     )
+    cache.set_json(cache_key, resp.model_dump(mode="json"), ex=60)
+    return resp
 
 
 @router.post("/merchant/payouts", response_model=PayoutResponse)

@@ -917,4 +917,109 @@ export const api = {
       message: string | null
       created_at: string
     }>(`/api/watch/posts/${postId}/super-thanks`, { method: 'POST', body: JSON.stringify({ amount, message }) }, token),
+
+  // Shop Courier API & Real-Time Tracking
+  listMerchantCouriers: (token: string) =>
+    request<Array<{
+      id: number
+      shop_id: number
+      provider_name: string
+      integration_type: 'api' | 'webhook' | 'both'
+      api_base_url: string | null
+      api_key_masked: string | null
+      has_api_secret: boolean
+      webhook_token: string
+      inbound_webhook_url: string
+      outbound_webhook_url: string | null
+      is_active: boolean
+      last_synced_at: string | null
+      created_at: string
+    }>>('/api/shop/merchant/couriers', {}, token),
+  createMerchantCourier: (
+    token: string,
+    data: {
+      provider_name: string
+      integration_type: 'api' | 'webhook' | 'both'
+      api_base_url?: string
+      api_key?: string
+      api_secret?: string
+      outbound_webhook_url?: string
+      is_active?: boolean
+    }
+  ) =>
+    request<{
+      id: number
+      shop_id: number
+      provider_name: string
+      integration_type: 'api' | 'webhook' | 'both'
+      api_base_url: string | null
+      api_key_masked: string | null
+      has_api_secret: boolean
+      webhook_token: string
+      inbound_webhook_url: string
+      outbound_webhook_url: string | null
+      is_active: boolean
+      last_synced_at: string | null
+      created_at: string
+    }>('/api/shop/merchant/couriers', { method: 'POST', body: JSON.stringify(data) }, token),
+  updateMerchantCourier: (
+    token: string,
+    integrationId: number,
+    data: { is_active?: boolean; api_base_url?: string; api_key?: string; api_secret?: string; outbound_webhook_url?: string }
+  ) =>
+    request<{
+      id: number
+      shop_id: number
+      provider_name: string
+      integration_type: 'api' | 'webhook' | 'both'
+      api_base_url: string | null
+      api_key_masked: string | null
+      has_api_secret: boolean
+      webhook_token: string
+      inbound_webhook_url: string
+      outbound_webhook_url: string | null
+      is_active: boolean
+      last_synced_at: string | null
+      created_at: string
+    }>(`/api/shop/merchant/couriers/${integrationId}`, { method: 'PATCH', body: JSON.stringify(data) }, token),
+  deleteMerchantCourier: (token: string, integrationId: number) =>
+    request<{ status: string; id: number }>(`/api/shop/merchant/couriers/${integrationId}`, { method: 'DELETE' }, token),
+  testMerchantCourier: (token: string, integrationId: number) =>
+    request<{
+      id: number
+      shop_id: number
+      provider_name: string
+      integration_type: 'api' | 'webhook' | 'both'
+      api_base_url: string | null
+      api_key_masked: string | null
+      has_api_secret: boolean
+      webhook_token: string
+      inbound_webhook_url: string
+      outbound_webhook_url: string | null
+      is_active: boolean
+      last_synced_at: string | null
+      created_at: string
+    }>(`/api/shop/merchant/couriers/${integrationId}/test`, { method: 'POST' }, token),
+  pushMerchantOrderTracking: (
+    token: string,
+    orderId: number,
+    data: { courier_name: string; tracking_id: string; status: string; location?: string; description?: string }
+  ) =>
+    request<{
+      order_code: string
+      courier_name: string
+      tracking_id: string
+      status: string
+      destination_city: string
+      checkpoints: Array<{ title: string; desc: string; time: string; done: boolean }>
+    }>(`/api/shop/merchant/orders/${orderId}/tracking`, { method: 'POST', body: JSON.stringify(data) }, token),
+  getOrderTracking: (token: string, orderCode: string) =>
+    request<{
+      order_code: string
+      courier_name: string
+      tracking_id: string
+      status: string
+      destination_city: string
+      checkpoints: Array<{ title: string; desc: string; time: string; done: boolean }>
+    }>(`/api/shop/orders/${encodeURIComponent(orderCode)}/tracking`, {}, token),
 }

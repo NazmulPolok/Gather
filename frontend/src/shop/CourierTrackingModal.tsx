@@ -1,4 +1,8 @@
+import { useEffect, useState } from 'react'
+import { api } from '../api/client'
+
 interface CourierTrackingModalProps {
+  token?: string
   orderCode: string
   courierName?: string
   trackingId?: string
@@ -8,6 +12,7 @@ interface CourierTrackingModalProps {
 }
 
 export function CourierTrackingModal({
+  token,
   orderCode,
   courierName = 'Steadfast Courier',
   trackingId = `TRK-${Math.floor(1000000 + Math.random() * 9000000)}`,
@@ -15,40 +20,76 @@ export function CourierTrackingModal({
   destinationCity = 'Dhaka',
   onClose,
 }: CourierTrackingModalProps) {
-  const isDelivered = status.toLowerCase() === 'delivered'
+  const [liveData, setLiveData] = useState<{
+    courier_name: string
+    tracking_id: string
+    status: string
+    destination_city: string
+    checkpoints: Array<{ title: string; desc: string; time: string; done: boolean }>
+  } | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
 
-  const steps = [
-    {
-      title: 'Order Confirmed & Label Created',
-      desc: 'Merchant printed shipping label and packed items',
-      date: 'Today, 09:30 AM',
-      done: true,
-    },
-    {
-      title: 'Picked Up by Courier',
-      desc: `${courierName} dispatched driver and collected package from Hub`,
-      date: 'Today, 11:45 AM',
-      done: true,
-    },
-    {
-      title: 'Arrived at Central Sorting Center',
-      desc: `Scanned at ${destinationCity} Central Logistics Gateway`,
-      date: 'Today, 02:15 PM',
-      done: true,
-    },
-    {
-      title: 'Out for Delivery',
-      desc: `Assigned to delivery courier rider for doorstep handover`,
-      date: isDelivered ? 'Today, 04:30 PM' : 'Expected within 4 hours',
-      done: isDelivered || status.toLowerCase().includes('way') || status.toLowerCase().includes('transit'),
-    },
-    {
-      title: 'Delivered to Customer',
-      desc: 'Handover complete. Digital proof of delivery signed.',
-      date: isDelivered ? 'Today, 05:20 PM' : 'Pending delivery',
-      done: isDelivered,
-    },
-  ]
+  const fetchLiveTracking = async () => {
+    if (!token || !orderCode) return
+    setRefreshing(true)
+    try {
+      const res = await api.getOrderTracking(token, orderCode)
+      setLiveData(res)
+    } catch {
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  useEffect(() => {
+    void fetchLiveTracking()
+    if (!token || !orderCode) return
+    const timer = setInterval(() => {
+      void fetchLiveTracking()
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [token, orderCode])
+
+  const displayCourier = liveData?.courier_name || courierName
+  const displayTrackingId = liveData?.tracking_id || trackingId
+  const displayStatus = liveData?.status || status
+  const displayCity = liveData?.destination_city || destinationCity
+  const isDelivered = displayStatus.toLowerCase() === 'delivered'
+
+  const steps = liveData?.checkpoints?.length
+    ? liveData.checkpoints.map(c => ({ title: c.title, desc: c.desc, date: c.time, done: c.done }))
+    : [
+        {
+          title: 'Order Confirmed & Label Created',
+          desc: 'Merchant printed shipping label and packed items',
+          date: 'Today, 09:30 AM',
+          done: true,
+        },
+        {
+          title: 'Picked Up by Courier',
+          desc: `${displayCourier} dispatched driver and collected package from Hub`,
+          date: 'Today, 11:45 AM',
+          done: true,
+        },
+        {
+          title: 'Arrived at Central Sorting Center',
+          desc: `Scanned at ${displayCity} Central Logistics Gateway`,
+          date: 'Today, 02:15 PM',
+          done: true,
+        },
+        {
+          title: 'Out for Delivery',
+          desc: `Assigned to delivery courier rider for doorstep handover`,
+          date: isDelivered ? 'Today, 04:30 PM' : 'Expected within 4 hours',
+          done: isDelivered || displayStatus.toLowerCase().includes('way') || displayStatus.toLowerCase().includes('transit'),
+        },
+        {
+          title: 'Delivered to Customer',
+          desc: 'Handover complete. Digital proof of delivery signed.',
+          date: isDelivered ? 'Today, 05:20 PM' : 'Pending delivery',
+          done: isDelivered,
+        },
+      ]
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
@@ -84,20 +125,27 @@ export function CourierTrackingModal({
         <div className="my-4 p-4 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-800/60 border border-blue-100 dark:border-slate-700 flex items-center justify-between">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 block">
-              {courierName}
+              {displayCourier}
             </span>
             <span className="text-sm font-extrabold font-mono text-slate-900 dark:text-white block mt-0.5">
-              {trackingId}
+              {displayTrackingId}
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 block">
-              Order: <strong>{orderCode}</strong> → {destinationCity}
+              Order: <strong>{orderCode}</strong> → {displayCity}
             </span>
           </div>
-          <div className="text-right">
+          <div className="text-right flex flex-col items-end gap-1">
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900 shadow-xs">
-              {status}
+              {displayStatus}
             </span>
-            <span className="block text-[10px] text-slate-400 mt-1">Est. Delivery Today</span>
+            <button
+              type="button"
+              onClick={() => void fetchLiveTracking()}
+              disabled={refreshing}
+              className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              {refreshing ? 'Syncing...' : 'Refresh Live Status'}
+            </button>
           </div>
         </div>
 

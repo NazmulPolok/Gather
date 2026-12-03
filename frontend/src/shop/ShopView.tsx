@@ -596,6 +596,25 @@ export function ShopView({
   const [showLoyaltyModal, setShowLoyaltyModal] = useState(false)
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false)
 
+  // Courier Service API & Webhook Integrations
+  const [merchantCouriers, setMerchantCouriers] = useState<Awaited<ReturnType<typeof api.listMerchantCouriers>>>([])
+  const [loadingCouriers, setLoadingCouriers] = useState(false)
+  const [showAddCourierModal, setShowAddCourierModal] = useState(false)
+  const [courierProviderName, setCourierProviderName] = useState('Steadfast Courier')
+  const [courierIntegrationType, setCourierIntegrationType] = useState<'api' | 'webhook' | 'both'>('both')
+  const [courierApiBaseUrl, setCourierApiBaseUrl] = useState('')
+  const [courierApiKey, setCourierApiKey] = useState('')
+  const [courierApiSecret, setCourierApiSecret] = useState('')
+  const [courierOutboundWebhook, setCourierOutboundWebhook] = useState('')
+  const [savingCourier, setSavingCourier] = useState(false)
+  const [copiedWebhookId, setCopiedWebhookId] = useState<number | null>(null)
+  const [pushOrderId, setPushOrderId] = useState<string>('')
+  const [pushCourierName, setPushCourierName] = useState<string>('')
+  const [pushTrackingId, setPushTrackingId] = useState<string>('')
+  const [pushStatus, setPushStatus] = useState<string>('On the Way')
+  const [pushLocation, setPushLocation] = useState<string>('')
+  const [pushingTracking, setPushingTracking] = useState(false)
+
   // Store Builder & Theme State
   const [storeThemeConfig, setStoreThemeConfig] = useState<StoreThemeConfig>(() => {
     const saved = localStorage.getItem('gather_merchant_theme_config')
@@ -1059,11 +1078,24 @@ export function ShopView({
   }, [token, isShopOwner])
 
   // 4. Fresh fetch whenever switching merchant subtabs or opening KPI product modal
+  const fetchMerchantCouriers = async () => {
+    if (!token || !isShopOwner) return
+    setLoadingCouriers(true)
+    try {
+      const list = await api.listMerchantCouriers(token)
+      setMerchantCouriers(list)
+    } catch {
+    } finally {
+      setLoadingCouriers(false)
+    }
+  }
+
   useEffect(() => {
     if (isShopOwner && activeTab === 'myshop') {
       fetchMerchantOrders()
       fetchMerchantAnalytics()
       fetchProducts()
+      fetchMerchantCouriers()
     }
   }, [merchantSubTab, kpiModal])
 
@@ -2900,61 +2932,323 @@ export function ShopView({
             <div className="merchant-settings-view">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Courier Integrations & Live Tracking</h3>
-                  <small style={{ color: 'var(--muted)' }}>Connected logistics providers with automated dispatch and tracking webhooks</small>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Courier Service API &amp; Real-Time Webhooks</h3>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        background: '#eff6ff',
+                        color: '#1d4ed8',
+                        border: '1px solid #bfdbfe',
+                      }}
+                    >
+                      <IconShieldCheck size={12} /> Owner Only
+                    </span>
+                  </div>
+                  <small style={{ color: 'var(--muted)' }}>Only you (the shop owner) can view and configure courier APIs &amp; webhooks for your shop</small>
                 </div>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => setActiveTrackingOrder({
-                    orderCode: 'ORD-LIVE-771',
-                    courierName: 'Steadfast Courier',
-                    status: 'In Transit',
-                    destinationCity: 'Dhaka',
-                  })}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <IconTruck size={14} /> Test Live Courier Tracking
-                </button>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    onClick={() => setShowAddCourierModal(true)}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <IconPlus size={14} /> Add Courier API / Webhook
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => setActiveTrackingOrder({
+                      orderCode: merchantOrders[0]?.orderCode || 'ORD-LIVE-771',
+                      courierName: merchantCouriers[0]?.provider_name || 'Steadfast Courier',
+                      status: merchantOrders[0]?.status || 'In Transit',
+                      destinationCity: merchantOrders[0]?.shippingCity || 'Dhaka',
+                    })}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <IconTruck size={14} /> View Live Tracking
+                  </button>
+                </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
-                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <strong style={{ fontSize: '15px' }}>Steadfast Courier</strong>
-                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: '#ecfdf5', color: '#059669' }}>Connected</span>
-                  </div>
-                  <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: 'var(--muted)' }}>API integration active. Next-day delivery across 64 districts with automated COD collection.</p>
-                  <small style={{ fontSize: '11px', color: '#2563eb' }}>Webhook: https://api.gather.shop/courier/steadfast</small>
+              {loadingCouriers ? (
+                <p style={{ color: 'var(--muted)', fontSize: '13px' }}>Loading courier integrations...</p>
+              ) : merchantCouriers.length === 0 ? (
+                <div style={{ padding: '28px', textAlign: 'center', background: 'var(--paper)', border: '1px dashed var(--line)', borderRadius: '16px', marginBottom: '20px' }}>
+                  <IconTruck size={28} />
+                  <h4 style={{ margin: '10px 0 4px', fontSize: '15px', fontWeight: 700 }}>No Courier Services Connected Yet</h4>
+                  <p style={{ margin: '0 0 14px', fontSize: '12.5px', color: 'var(--muted)' }}>
+                    Add Steadfast, Pathao, RedX, DHL, or any custom courier API &amp; webhook to enable real-time parcel tracking.
+                  </p>
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    onClick={() => setShowAddCourierModal(true)}
+                  >
+                    + Connect Courier Service
+                  </button>
                 </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px', marginBottom: '22px' }}>
+                  {merchantCouriers.map(courier => (
+                    <div
+                      key={courier.id}
+                      style={{
+                        padding: '16px',
+                        background: 'var(--paper)',
+                        border: '1px solid var(--line)',
+                        borderRadius: '16px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <div>
+                          <strong style={{ fontSize: '15px' }}>{courier.provider_name}</strong>
+                          <span
+                            style={{
+                              marginLeft: '8px',
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              padding: '2px 7px',
+                              borderRadius: '6px',
+                              background: '#eff6ff',
+                              color: '#1d4ed8',
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            {courier.integration_type === 'both' ? 'API + Webhook' : courier.integration_type}
+                          </span>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '12px',
+                            background: courier.is_active ? '#ecfdf5' : '#fef2f2',
+                            color: courier.is_active ? '#059669' : '#dc2626',
+                          }}
+                        >
+                          {courier.is_active ? 'Active' : 'Paused'}
+                        </span>
+                      </div>
 
-                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <strong style={{ fontSize: '15px' }}>Pathao Courier</strong>
-                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: '#ecfdf5', color: '#059669' }}>Connected</span>
-                  </div>
-                  <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: 'var(--muted)' }}>Same-day city express parcel fulfillment with real-time rider GPS tracking.</p>
-                  <small style={{ fontSize: '11px', color: '#2563eb' }}>Webhook: https://api.gather.shop/courier/pathao</small>
-                </div>
+                      {courier.api_base_url && (
+                        <div style={{ fontSize: '11.5px', color: 'var(--muted)', wordBreak: 'break-all' }}>
+                          <strong>API URL:</strong> {courier.api_base_url}
+                          {courier.api_key_masked && (
+                            <span style={{ display: 'block' }}><strong>API Key:</strong> <code>{courier.api_key_masked}</code></span>
+                          )}
+                        </div>
+                      )}
 
-                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <strong style={{ fontSize: '15px' }}>RedX Logistics</strong>
-                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: '#ecfdf5', color: '#059669' }}>Connected</span>
-                  </div>
-                  <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: 'var(--muted)' }}>Nationwide bulk parcel delivery with automated doorstep return pickups.</p>
-                  <small style={{ fontSize: '11px', color: '#2563eb' }}>Webhook: https://api.gather.shop/courier/redx</small>
-                </div>
+                      {courier.outbound_webhook_url && (
+                        <div style={{ fontSize: '11.5px', color: 'var(--muted)', wordBreak: 'break-all' }}>
+                          <strong>Shop Courier Webhook:</strong>{' '}
+                          <code style={{ color: '#0f172a' }}>{courier.outbound_webhook_url}</code>
+                        </div>
+                      )}
 
-                <div style={{ padding: '16px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <strong style={{ fontSize: '15px' }}>DHL Express</strong>
-                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 8px', borderRadius: '12px', background: '#eff6ff', color: '#1d4ed8' }}>Global Ready</span>
-                  </div>
-                  <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: 'var(--muted)' }}>Worldwide air shipping with automated customs clearance & duty documentation.</p>
-                  <small style={{ fontSize: '11px', color: '#2563eb' }}>Webhook: https://api.gather.shop/courier/dhl</small>
+                      <div style={{ padding: '8px 10px', borderRadius: '10px', background: 'var(--bg)', border: '1px solid var(--line)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                          <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--muted)' }}>Inbound Real-Time Webhook URL</span>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            style={{ padding: '2px 8px', fontSize: '11px' }}
+                            onClick={() => {
+                              navigator.clipboard?.writeText(courier.inbound_webhook_url)
+                              setCopiedWebhookId(courier.id)
+                              setTimeout(() => setCopiedWebhookId(null), 2000)
+                            }}
+                          >
+                            {copiedWebhookId === courier.id ? 'Copied!' : 'Copy URL'}
+                          </button>
+                        </div>
+                        <code style={{ fontSize: '11px', color: '#2563eb', wordBreak: 'break-all' }}>
+                          {courier.inbound_webhook_url}
+                        </code>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginTop: 'auto' }}>
+                        <small style={{ fontSize: '11px', color: 'var(--muted)' }}>
+                          {courier.last_synced_at
+                            ? `Synced: ${new Date(courier.last_synced_at).toLocaleString()}`
+                            : 'Ready for webhook events'}
+                        </small>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            style={{ padding: '4px 10px', fontSize: '11.5px' }}
+                            onClick={async () => {
+                              if (!token) return
+                              try {
+                                const updated = await api.testMerchantCourier(token, courier.id)
+                                setMerchantCouriers(prev => prev.map(c => (c.id === updated.id ? updated : c)))
+                              } catch {}
+                            }}
+                          >
+                            Test Sync
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            style={{ padding: '4px 10px', fontSize: '11.5px' }}
+                            onClick={async () => {
+                              if (!token) return
+                              try {
+                                const updated = await api.updateMerchantCourier(token, courier.id, { is_active: !courier.is_active })
+                                setMerchantCouriers(prev => prev.map(c => (c.id === updated.id ? updated : c)))
+                              } catch {}
+                            }}
+                          >
+                            {courier.is_active ? 'Pause' : 'Activate'}
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            style={{ padding: '4px 10px', fontSize: '11.5px', color: '#dc2626' }}
+                            onClick={async () => {
+                              if (!token) return
+                              try {
+                                await api.deleteMerchantCourier(token, courier.id)
+                                setMerchantCouriers(prev => prev.filter(c => c.id !== courier.id))
+                              } catch {}
+                            }}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
+              )}
+
+              {/* Live Order Tracking Dispatch / Webhook Simulator */}
+              {merchantOrders.length > 0 && (
+                <div style={{ padding: '18px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: '16px' }}>
+                  <h4 style={{ margin: '0 0 6px', fontSize: '15px', fontWeight: 700 }}>Dispatch &amp; Real-Time Tracking Update</h4>
+                  <p style={{ margin: '0 0 12px', fontSize: '12px', color: 'var(--muted)' }}>
+                    Assign a courier &amp; tracking ID to an order or push a live transit checkpoint (customers see updates immediately).
+                  </p>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', alignItems: 'end' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>Order</label>
+                      <select
+                        className="shop-select-field"
+                        value={pushOrderId || String(merchantOrders[0].id)}
+                        onChange={e => setPushOrderId(e.target.value)}
+                      >
+                        {merchantOrders.map(o => (
+                          <option key={o.id} value={String(o.id)}>
+                            {o.orderCode} ({o.shippingCity})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>Courier Service</label>
+                      <select
+                        className="shop-select-field"
+                        value={pushCourierName || merchantCouriers[0]?.provider_name || 'Steadfast Courier'}
+                        onChange={e => setPushCourierName(e.target.value)}
+                      >
+                        {merchantCouriers.map(c => (
+                          <option key={c.id} value={c.provider_name}>{c.provider_name}</option>
+                        ))}
+                        {merchantCouriers.length === 0 && (
+                          <>
+                            <option value="Steadfast Courier">Steadfast Courier</option>
+                            <option value="Pathao Courier">Pathao Courier</option>
+                            <option value="RedX Logistics">RedX Logistics</option>
+                          </>
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>Tracking ID</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. TRK-882910"
+                        value={pushTrackingId}
+                        onChange={e => setPushTrackingId(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '10px', border: '1px solid var(--line)', background: 'var(--bg)' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>Live Status</label>
+                      <select
+                        className="shop-select-field"
+                        value={pushStatus}
+                        onChange={e => setPushStatus(e.target.value)}
+                      >
+                        <option value="Picked Up">Picked Up</option>
+                        <option value="In Transit">In Transit</option>
+                        <option value="On the Way">On the Way</option>
+                        <option value="Out for Delivery">Out for Delivery</option>
+                        <option value="Delivered">Delivered</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>Hub / Location</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Dhaka Hub"
+                        value={pushLocation}
+                        onChange={e => setPushLocation(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '10px', border: '1px solid var(--line)', background: 'var(--bg)' }}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={pushingTracking}
+                      onClick={async () => {
+                        if (!token) return
+                        const targetOrderId = Number(pushOrderId || merchantOrders[0].id)
+                        const targetOrder = merchantOrders.find(o => o.id === targetOrderId)
+                        if (!targetOrder) return
+                        const courier = pushCourierName || merchantCouriers[0]?.provider_name || 'Steadfast Courier'
+                        const trk = pushTrackingId.trim() || `TRK-${targetOrder.id.toString().padStart(6, '0')}`
+                        setPushingTracking(true)
+                        try {
+                          await api.pushMerchantOrderTracking(token, targetOrder.id, {
+                            courier_name: courier,
+                            tracking_id: trk,
+                            status: pushStatus,
+                            location: pushLocation.trim() || undefined,
+                          })
+                          await fetchMerchantOrders()
+                          setActiveTrackingOrder({
+                            orderCode: targetOrder.orderCode,
+                            courierName: courier,
+                            trackingId: trk,
+                            status: pushStatus,
+                            destinationCity: targetOrder.shippingCity,
+                          })
+                        } catch (err: any) {
+                          alert(err.message || 'Could not update tracking.')
+                        } finally {
+                          setPushingTracking(false)
+                        }
+                      }}
+                    >
+                      {pushingTracking ? 'Updating...' : 'Push Live Update'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -4000,6 +4294,131 @@ export function ShopView({
                   </div>
                 </div>
 
+                {/* Section 5: Courier API & Real-Time Webhooks (Owner Only) */}
+                {isShopOwner && userShop && (
+                  <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--line)' }}>
+                    <div className="form-section-title" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <IconTruck size={16} />
+                        <span>Courier API &amp; Real-Time Webhooks</span>
+                        <span
+                          style={{
+                            fontSize: '10.5px',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '9999px',
+                            background: '#eff6ff',
+                            color: '#1d4ed8',
+                            border: '1px solid #bfdbfe',
+                          }}
+                        >
+                          Owner Only
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                        onClick={() => setShowAddCourierModal(true)}
+                      >
+                        <IconPlus size={13} />
+                        <span>Add Courier Webhook</span>
+                      </button>
+                    </div>
+
+                    {merchantCouriers.length === 0 ? (
+                      <div
+                        style={{
+                          padding: '14px',
+                          borderRadius: '12px',
+                          background: 'var(--bg)',
+                          border: '1px dashed var(--line)',
+                          fontSize: '12.5px',
+                          color: 'var(--muted)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <span>No courier webhooks added yet. Connect a courier API or webhook for real-time parcel tracking.</span>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
+                        {merchantCouriers.map(courier => (
+                          <div
+                            key={courier.id}
+                            style={{
+                              padding: '12px 14px',
+                              borderRadius: '12px',
+                              background: 'var(--bg)',
+                              border: '1px solid var(--line)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '6px',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <strong style={{ fontSize: '13.5px' }}>{courier.provider_name}</strong>
+                                <span
+                                  style={{
+                                    fontSize: '10.5px',
+                                    fontWeight: 700,
+                                    padding: '2px 7px',
+                                    borderRadius: '9999px',
+                                    background: courier.is_active ? '#ecfdf5' : '#fef2f2',
+                                    color: courier.is_active ? '#059669' : '#dc2626',
+                                  }}
+                                >
+                                  {courier.is_active ? 'Active' : 'Paused'}
+                                </span>
+                              </div>
+                              <div style={{ display: 'flex', gap: '6px' }}>
+                                <button
+                                  type="button"
+                                  className="button button-secondary"
+                                  style={{ padding: '4px 9px', fontSize: '11px' }}
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(courier.inbound_webhook_url)
+                                    setCopiedWebhookId(courier.id)
+                                    setTimeout(() => setCopiedWebhookId(null), 2000)
+                                  }}
+                                >
+                                  {copiedWebhookId === courier.id ? 'Copied!' : 'Copy Webhook'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="button button-secondary"
+                                  style={{ padding: '4px 9px', fontSize: '11px', color: '#dc2626' }}
+                                  onClick={async () => {
+                                    if (!token) return
+                                    try {
+                                      await api.deleteMerchantCourier(token, courier.id)
+                                      setMerchantCouriers(prev => prev.filter(c => c.id !== courier.id))
+                                    } catch {}
+                                  }}
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </div>
+                            <code style={{ fontSize: '11px', color: '#2563eb', wordBreak: 'break-all' }}>
+                              {courier.inbound_webhook_url}
+                            </code>
+                            {courier.outbound_webhook_url && (
+                              <small style={{ fontSize: '11px', color: 'var(--muted)', wordBreak: 'break-all' }}>
+                                Courier Webhook: {courier.outbound_webhook_url}
+                              </small>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="open-shop-actions">
                   <button
                     type="button"
@@ -4892,6 +5311,7 @@ export function ShopView({
       {/* 2. Live Courier Tracking Modal */}
       {activeTrackingOrder && (
         <CourierTrackingModal
+          token={token || undefined}
           orderCode={activeTrackingOrder.orderCode}
           courierName={activeTrackingOrder.courierName || 'Steadfast Courier'}
           trackingId={activeTrackingOrder.trackingId}
@@ -4899,6 +5319,153 @@ export function ShopView({
           destinationCity={activeTrackingOrder.destinationCity || 'Dhaka'}
           onClose={() => setActiveTrackingOrder(null)}
         />
+      )}
+
+      {/* 2b. Add Courier API / Webhook Modal */}
+      {showAddCourierModal && (
+        <div className="shop-modal-overlay" onClick={() => setShowAddCourierModal(false)} style={{ zIndex: 1200 }}>
+          <div className="shop-modal-dialog shop-wide-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: '560px' }}>
+            <div className="shop-modal-header">
+              <div>
+                <h3>Connect Courier API or Webhook</h3>
+                <small>Owner-only real-time parcel tracking configuration</small>
+              </div>
+              <button type="button" className="shop-modal-close" onClick={() => setShowAddCourierModal(false)}>
+                <IconClose size={16} />
+              </button>
+            </div>
+
+            <form
+              className="open-shop-form-scroll"
+              onSubmit={async e => {
+                e.preventDefault()
+                if (!token || !courierProviderName.trim()) return
+                setSavingCourier(true)
+                try {
+                  const created = await api.createMerchantCourier(token, {
+                    provider_name: courierProviderName.trim(),
+                    integration_type: courierIntegrationType,
+                    api_base_url: courierApiBaseUrl.trim() || undefined,
+                    api_key: courierApiKey.trim() || undefined,
+                    api_secret: courierApiSecret.trim() || undefined,
+                    outbound_webhook_url: courierOutboundWebhook.trim() || undefined,
+                    is_active: true,
+                  })
+                  setMerchantCouriers(prev => [created, ...prev])
+                  setShowAddCourierModal(false)
+                  setCourierApiBaseUrl('')
+                  setCourierApiKey('')
+                  setCourierApiSecret('')
+                  setCourierOutboundWebhook('')
+                } catch (err: any) {
+                  alert(err.message || 'Failed to save courier integration.')
+                } finally {
+                  setSavingCourier(false)
+                }
+              }}
+            >
+              <div className="checkout-input-row">
+                <label>Quick Select Courier</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
+                  {['Steadfast Courier', 'Pathao Courier', 'RedX Logistics', 'DHL Express', 'Custom Courier'].map(preset => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`button ${courierProviderName === preset ? 'button-primary' : 'button-secondary'}`}
+                      style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '9999px' }}
+                      onClick={() => setCourierProviderName(preset === 'Custom Courier' ? '' : preset)}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="checkout-input-row">
+                <label>Courier Provider *</label>
+                <input
+                  type="text"
+                  required
+                  value={courierProviderName}
+                  onChange={e => setCourierProviderName(e.target.value)}
+                  placeholder="e.g. Steadfast Courier, Pathao, RedX, DHL"
+                />
+              </div>
+
+              <div className="checkout-input-row">
+                <label>Integration Mode</label>
+                <select
+                  className="shop-select-field"
+                  value={courierIntegrationType}
+                  onChange={e => setCourierIntegrationType(e.target.value as 'api' | 'webhook' | 'both')}
+                >
+                  <option value="both">REST API + Inbound Webhook (Recommended)</option>
+                  <option value="webhook">Inbound Webhook Only</option>
+                  <option value="api">REST API Only</option>
+                </select>
+              </div>
+
+              {courierIntegrationType !== 'webhook' && (
+                <>
+                  <div className="checkout-input-row">
+                    <label>Courier API Base URL</label>
+                    <input
+                      type="url"
+                      value={courierApiBaseUrl}
+                      onChange={e => setCourierApiBaseUrl(e.target.value)}
+                      placeholder="https://portal.steadfast.com.bd/api/v1"
+                    />
+                  </div>
+                  <div className="checkout-input-grid" style={{ gap: '12px' }}>
+                    <div className="checkout-input-row" style={{ marginBottom: 0 }}>
+                      <label>API Key</label>
+                      <input
+                        type="text"
+                        value={courierApiKey}
+                        onChange={e => setCourierApiKey(e.target.value)}
+                        placeholder="Enter courier API key"
+                      />
+                    </div>
+                    <div className="checkout-input-row" style={{ marginBottom: 0 }}>
+                      <label>API Secret</label>
+                      <input
+                        type="password"
+                        value={courierApiSecret}
+                        onChange={e => setCourierApiSecret(e.target.value)}
+                        placeholder="Enter courier secret"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {courierIntegrationType !== 'api' && (
+                <div className="checkout-input-row" style={{ marginTop: '12px' }}>
+                  <label>Your Courier Webhook URL</label>
+                  <input
+                    type="url"
+                    value={courierOutboundWebhook}
+                    onChange={e => setCourierOutboundWebhook(e.target.value)}
+                    placeholder="https://your-courier-webhook.com/tracking"
+                  />
+                  <small style={{ color: 'var(--muted)', fontSize: '11.5px', marginTop: '4px', display: 'block' }}>
+                    Enter your courier webhook URL, and an Inbound Webhook URL will also be generated automatically for live tracking callbacks.
+                  </small>
+                </div>
+              )}
+
+              <div className="open-shop-actions">
+                <button type="button" className="button button-secondary" onClick={() => setShowAddCourierModal(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="button button-primary" disabled={savingCourier}>
+                  <IconTruck size={15} />
+                  <span>{savingCourier ? 'Connecting...' : 'Save Courier Integration'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* 3. Storefront Builder & Visual Themes Modal */}
