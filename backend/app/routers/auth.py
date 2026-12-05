@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import login_limit, otp_limit, signup_limit
 from app.core.media import safe_delete_upload_file, validate_image_file
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db
@@ -90,7 +91,7 @@ def _send_password_reset_email(email: str, otp: str) -> None:
         ) from exc
 
 
-@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(signup_limit)])
 def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> TokenResponse:
     email = str(payload.email).strip().lower()
     user = User(
@@ -110,7 +111,7 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> TokenRespon
     return TokenResponse(access_token=create_access_token(user.id), user=user)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse, dependencies=[Depends(login_limit)])
 def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
     email = str(payload.email).strip().lower()
     user = db.scalar(select(User).where(User.email == email))
@@ -119,7 +120,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     return TokenResponse(access_token=create_access_token(user.id), user=user)
 
 
-@router.post("/forgot-password/request-otp")
+@router.post("/forgot-password/request-otp", dependencies=[Depends(otp_limit)])
 def request_password_reset_otp(payload: ForgotPasswordRequestOTP, db: Session = Depends(get_db)) -> dict[str, str]:
     if not settings.smtp_host or not settings.smtp_from:
         raise HTTPException(status_code=503, detail="Password reset email is not configured.")
@@ -177,7 +178,7 @@ def request_password_reset_otp(payload: ForgotPasswordRequestOTP, db: Session = 
     return response
 
 
-@router.post("/forgot-password/verify-otp", response_model=TokenResponse)
+@router.post("/forgot-password/verify-otp", response_model=TokenResponse, dependencies=[Depends(otp_limit)])
 def verify_password_reset_otp(payload: ForgotPasswordVerifyOTP, db: Session = Depends(get_db)) -> TokenResponse:
     identifier = payload.email
     user = _find_user_by_identifier(db, identifier)

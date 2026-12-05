@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import re
 import secrets
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -240,6 +240,8 @@ def list_products(
     query: str | None = None,
     shop_id: int | None = None,
     sort_by: str = "featured",
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=100000),
     db: Session = Depends(get_db),
 ) -> list[ProductResponse]:
     stmt = select(Product).options(selectinload(Product.shop))
@@ -266,6 +268,12 @@ def list_products(
         stmt = stmt.order_by(Product.rating.desc())
     else:
         stmt = stmt.order_by(Product.id.desc())
+
+    # Opt-in paging: callers that send no `limit` still receive the full list.
+    if limit is not None:
+        stmt = stmt.limit(limit).offset(offset)
+    elif offset:
+        stmt = stmt.offset(offset)
 
     products = db.scalars(stmt).all()
 
@@ -500,15 +508,22 @@ def create_order(
 
 @router.get("/orders/me", response_model=list[OrderResponse])
 def get_my_orders(
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=100000),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[OrderResponse]:
-    orders = db.scalars(
+    stmt = (
         select(Order)
         .options(selectinload(Order.items))
         .where(Order.user_id == user.id)
-        .order_by(Order.created_at.desc())
-    ).all()
+        .order_by(Order.created_at.desc(), Order.id.desc())
+    )
+    if limit is not None:
+        stmt = stmt.limit(limit).offset(offset)
+    elif offset:
+        stmt = stmt.offset(offset)
+    orders = db.scalars(stmt).all()
 
     return [
         OrderResponse(

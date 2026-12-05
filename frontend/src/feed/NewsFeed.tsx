@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, type FormEvent } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, type FormEvent } from 'react'
 import {
   api,
   getMediaUrl,
@@ -139,6 +139,8 @@ const REACTIONS: ReactionDef[] = [
 ]
 
 // Composer Canvas Gradient Presets
+const FEED_PAGE_SIZE = 20
+
 const CANVAS_GRADIENTS = [
   { id: 'none', label: 'Normal', bg: 'transparent', text: 'inherit' },
   { id: 'sunset', label: 'Sunset', bg: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)', text: '#ffffff' },
@@ -247,6 +249,9 @@ export function NewsFeed({
 }) {
   const [communities, setCommunities] = useState<CommunitySummary[]>([])
   const [posts, setPosts] = useState<PostItem[]>([])
+  const [hasMorePosts, setHasMorePosts] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const feedSentinelRef = useRef<HTMLDivElement | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -624,9 +629,12 @@ export function NewsFeed({
       feed_type: selectedCommunitySlug ? undefined : (feedMode === 'favorites' ? 'home' : (feedMode === 'recent' ? 'all' : 'all')),
       community_slug: selectedCommunitySlug || undefined,
       sort: sortBy === 'media' ? 'new' : sortBy,
+      limit: FEED_PAGE_SIZE,
     })
       .then(res => {
-        if (live) setPosts(res)
+        if (!live) return
+        setPosts(res)
+        setHasMorePosts(res.length >= FEED_PAGE_SIZE)
       })
       .catch(err => {
         if (live) setError(err instanceof Error ? err.message : 'Could not load feed')
@@ -636,6 +644,38 @@ export function NewsFeed({
       })
     return () => { live = false }
   }, [token, feedMode, selectedCommunitySlug, sortBy === 'media' ? 'new' : sortBy])
+
+  // Infinite scroll: fetch the next page when the sentinel below the posts scrolls into view.
+  const loadMorePosts = useCallback(() => {
+    if (loading || loadingMore || !hasMorePosts) return
+    setLoadingMore(true)
+    api.getNewsFeed(token, {
+      feed_type: selectedCommunitySlug ? undefined : 'all',
+      community_slug: selectedCommunitySlug || undefined,
+      sort: sortBy === 'media' ? 'new' : sortBy,
+      limit: FEED_PAGE_SIZE,
+      offset: posts.length,
+    })
+      .then(res => {
+        setPosts(prev => {
+          const seen = new Set(prev.map(p => p.id))
+          return [...prev, ...res.filter(p => !seen.has(p.id))]
+        })
+        setHasMorePosts(res.length >= FEED_PAGE_SIZE)
+      })
+      .catch(() => setHasMorePosts(false))
+      .finally(() => setLoadingMore(false))
+  }, [loading, loadingMore, hasMorePosts, token, selectedCommunitySlug, sortBy, posts.length])
+
+  useEffect(() => {
+    const node = feedSentinelRef.current
+    if (!node || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) loadMorePosts()
+    }, { rootMargin: '600px 0px' })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [loadMorePosts, posts.length])
 
   // Story Viewer Timer Effect
   useEffect(() => {
@@ -2914,6 +2954,11 @@ export function NewsFeed({
                 </div>
               )
             })}
+            {hasMorePosts && (
+              <div ref={feedSentinelRef} className="feed-load-more" aria-live="polite" style={{ padding: '16px', textAlign: 'center', fontSize: '13px', color: '#64748b' }}>
+                {loadingMore ? <><span className="spinner" style={{ width: 14, height: 14, display: 'inline-block', marginRight: 6 }} />Loading more…</> : null}
+              </div>
+            )}
           </div>
           )}
         </main>

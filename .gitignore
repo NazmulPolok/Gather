@@ -15,3 +15,6 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 pgdata/
+
+# User uploads (use object storage in production)
+backend/uploads/

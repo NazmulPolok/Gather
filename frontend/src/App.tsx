@@ -1,16 +1,36 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { ApiError, api } from './api/client'
 import type { AuthResponse, AuthUser, NotificationItem, UserSearchResult } from './api/client'
 import { AuthForm } from './auth/AuthForm'
-import { ChatHome } from './chat/ChatHome'
-import { NewsFeed } from './feed/NewsFeed'
-import { ProfileView } from './profile/ProfileView'
-import { SettingsView } from './settings/SettingsView'
-import { ShopView, type CartItem, type UserShop } from './shop/ShopView'
-import { WatchView } from './videos/WatchView'
 import { NotificationCenter } from './notifications/NotificationCenter'
 import { SettingsMenu } from './settings/SettingsMenu'
 import { UserAvatar } from './components/UserAvatar'
+import type { CartItem, UserShop } from './shop/ShopView'
+
+// Each major view is loaded on demand so the first page load stays small.
+const ChatHome = lazy(() => import('./chat/ChatHome').then(m => ({ default: m.ChatHome })))
+const NewsFeed = lazy(() => import('./feed/NewsFeed').then(m => ({ default: m.NewsFeed })))
+const ProfileView = lazy(() => import('./profile/ProfileView').then(m => ({ default: m.ProfileView })))
+const SettingsView = lazy(() => import('./settings/SettingsView').then(m => ({ default: m.SettingsView })))
+const ShopView = lazy(() => import('./shop/ShopView').then(m => ({ default: m.ShopView })))
+const WatchView = lazy(() => import('./videos/WatchView').then(m => ({ default: m.WatchView })))
+
+type View = 'chat' | 'feed' | 'watch' | 'shop' | 'profile' | 'settings'
+const VIEW_PATHS: View[] = ['chat', 'feed', 'watch', 'shop', 'settings']
+
+function parseLocation(): { view: View; username: string } {
+  const parts = window.location.pathname.split('/').filter(Boolean)
+  if (parts[0] === 'u' && parts[1]) {
+    const name = decodeURIComponent(parts[1])
+    return { view: 'profile', username: name === 'me' ? '' : name }
+  }
+  const match = VIEW_PATHS.find(v => v === parts[0])
+  return { view: match ?? 'chat', username: '' }
+}
+
+function pathForRoute(view: View, username: string): string {
+  return view === 'profile' ? `/u/${encodeURIComponent(username || 'me')}` : `/${view}`
+}
 
 const TOKEN_KEY = 'gather_access_token'
 const THEME_KEY = 'gather_theme'
@@ -26,8 +46,23 @@ export default function App() {
   const [notificationTarget, setNotificationTarget] = useState<NotificationItem | null>(null)
   const [unreadGroups, setUnreadGroups] = useState<Record<number, number>>({})
   const [theme, setTheme] = useState<Theme>(() => localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light')
-  const [currentView, setCurrentView] = useState<'chat' | 'feed' | 'watch' | 'shop' | 'profile' | 'settings'>('chat')
-  const [profileUsername, setProfileUsername] = useState<string>('')
+  // The URL is the source of truth for the current view, so refresh, Back/Forward and shared links work.
+  const [route, setRoute] = useState(parseLocation)
+  const currentView = route.view
+  const profileUsername = route.username
+  const setCurrentView = useCallback((view: View) => setRoute(r => ({ ...r, view })), [])
+  const setProfileUsername = useCallback((username: string) => setRoute(r => ({ ...r, username })), [])
+
+  useEffect(() => {
+    const path = pathForRoute(route.view, route.username)
+    if (window.location.pathname !== path) window.history.pushState(null, '', path)
+  }, [route])
+
+  useEffect(() => {
+    const onPopState = () => setRoute(parseLocation())
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
   const [openPageModalTrigger, setOpenPageModalTrigger] = useState(false)
   const [openChannelTrigger, setOpenChannelTrigger] = useState(false)
 
@@ -217,6 +252,7 @@ export default function App() {
               <input
                 type="text"
                 className="fb-header-search-input"
+                aria-label="Search Gather"
                 placeholder="Search Gather..."
                 value={headerSearchQuery}
                 onChange={e => {
@@ -376,11 +412,12 @@ export default function App() {
 
         {/* Center: Facebook-style navigation tabs (newsfeed -> chat -> shop) */}
         {token && user && (
-          <nav className="fb-header-center-tabs">
+          <nav className="fb-header-center-tabs" aria-label="Main navigation">
             {/* 1. News Feed */}
             <button
               type="button"
               className={`fb-tab-item ${currentView === 'feed' ? 'active' : ''}`}
+              aria-current={currentView === 'feed' ? 'page' : undefined}
               onClick={() => setCurrentView('feed')}
               title="News Feed"
             >
@@ -396,6 +433,7 @@ export default function App() {
             <button
               type="button"
               className={`fb-tab-item ${currentView === 'watch' ? 'active' : ''}`}
+              aria-current={currentView === 'watch' ? 'page' : undefined}
               onClick={() => setCurrentView('watch')}
               title="Watch Videos & Pages"
             >
@@ -412,6 +450,7 @@ export default function App() {
             <button
               type="button"
               className={`fb-tab-item ${currentView === 'chat' ? 'active' : ''}`}
+              aria-current={currentView === 'chat' ? 'page' : undefined}
               onClick={() => setCurrentView('chat')}
               title="Chat / Messenger"
             >
@@ -427,6 +466,7 @@ export default function App() {
             <button
               type="button"
               className={`fb-tab-item ${currentView === 'shop' ? 'active' : ''}`}
+              aria-current={currentView === 'shop' ? 'page' : undefined}
               onClick={() => setCurrentView('shop')}
               title="Gather Shop & Marketplace"
             >
@@ -488,6 +528,16 @@ export default function App() {
               className="account-chip fb-account-chip"
               style={{ cursor: 'pointer' }}
               title="View your profile"
+              role="button"
+              tabIndex={0}
+              aria-label="View your profile"
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  setProfileUsername(user.username)
+                  setCurrentView('profile')
+                }
+              }}
               onClick={() => {
                 setProfileUsername(user.username)
                 setCurrentView('profile')
@@ -508,6 +558,7 @@ export default function App() {
       </header>
 
       {/* Main View Area */}
+      <Suspense fallback={<div className="loading-screen"><span className="spinner" />Loading…</div>}>
       {checkingSession ? (
         <div className="loading-screen"><span className="spinner" />Restoring your session…</div>
       ) : token && sessionError ? (
@@ -603,6 +654,7 @@ export default function App() {
       ) : (
         <AuthForm onSignedIn={signedIn} />
       )}
+      </Suspense>
       {!user && (
         <footer className="site-footer">
           <span>Gather · good conversations, together.</span>

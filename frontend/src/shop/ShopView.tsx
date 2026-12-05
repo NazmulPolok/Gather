@@ -335,6 +335,8 @@ export interface Product {
   shopName?: string
 }
 
+const PRODUCT_PAGE_SIZE = 24
+
 export interface CartItem {
   product: Product
   quantity: number
@@ -1590,6 +1592,23 @@ export function ShopView({
       return 0
     })
   }, [products, selectedCategory, searchQuery, sortBy])
+
+  // Render the product grid progressively: more cards mount as the user scrolls near the end.
+  const [visibleProductCount, setVisibleProductCount] = useState(PRODUCT_PAGE_SIZE)
+  const productSentinelRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    setVisibleProductCount(PRODUCT_PAGE_SIZE)
+  }, [searchQuery, selectedCategory, sortBy])
+  const visibleProducts = useMemo(() => filteredProducts.slice(0, visibleProductCount), [filteredProducts, visibleProductCount])
+  useEffect(() => {
+    const node = productSentinelRef.current
+    if (!node || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) setVisibleProductCount(c => c + PRODUCT_PAGE_SIZE)
+    }, { rootMargin: '600px 0px' })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [visibleProducts.length, filteredProducts.length])
 
   // Products belonging to the logged-in user's shop (Strict Ownership)
   const myShopProducts = useMemo(() => {
@@ -3826,7 +3845,8 @@ export function ShopView({
               </button>
             </div>
           ) : (
-            filteredProducts.map(product => (
+            <>
+            {visibleProducts.map(product => (
               <div key={product.id} className="product-card">
                 <div className="product-image-container">
                   <img src={product.image} alt={product.name} className="product-image" loading="lazy" />
@@ -3889,7 +3909,11 @@ export function ShopView({
                   </div>
                 </div>
               </div>
-            ))
+            ))}
+            {visibleProducts.length < filteredProducts.length && (
+              <div ref={productSentinelRef} aria-hidden="true" style={{ gridColumn: '1 / -1', height: 1 }} />
+            )}
+            </>
           )}
         </section>
       )}

@@ -683,10 +683,11 @@ def get_news_feed(
     source: str | None = Query(default=None),  # 'watch' (for YouTube/Watch), 'feed', or None (all)
     sort: str = Query(default="new"),  # 'new', 'top'
     limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0, le=10000),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[PostResponse]:
-    cache_key = make_key("feed", feed_type, community_slug or "all", author_username or "all", source or "all", sort, limit, user.id)
+    cache_key = make_key("feed", feed_type, community_slug or "all", author_username or "all", source or "all", sort, limit, offset, user.id)
     cached = cache.get_json(cache_key)
     if cached is not None:
         try:
@@ -757,11 +758,12 @@ def get_news_feed(
         query = query.outerjoin(upvote_subq, Post.id == upvote_subq.c.post_id).order_by(
             func.coalesce(upvote_subq.c.score, 0).desc(),
             Post.created_at.desc(),
+            Post.id.desc(),
         )
     else:
-        query = query.order_by(Post.created_at.desc())
+        query = query.order_by(Post.created_at.desc(), Post.id.desc())
 
-    posts = db.scalars(query.limit(limit)).all()
+    posts = db.scalars(query.limit(limit).offset(offset)).all()
     responses = [_build_post_response(post, user.id, db) for post in posts]
     cache.set_json(cache_key, [r.model_dump(mode="json") for r in responses], ex=15)
     return responses
@@ -1285,6 +1287,8 @@ def toggle_post_reaction(
 @router.get("/posts/{post_id}/comments", response_model=list[CommentResponse])
 def list_post_comments(
     post_id: int,
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0, le=100000),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[CommentResponse]:
@@ -1296,8 +1300,12 @@ def list_post_comments(
         select(PostComment, User)
         .join(User, PostComment.author_id == User.id)
         .where(PostComment.post_id == post.id)
-        .order_by(PostComment.created_at.asc())
+        .order_by(PostComment.created_at.asc(), PostComment.id.asc())
     )
+    if limit is not None:
+        comments_query = comments_query.limit(limit).offset(offset)
+    elif offset:
+        comments_query = comments_query.offset(offset)
     rows = db.execute(comments_query).all()
     return [
         CommentResponse(

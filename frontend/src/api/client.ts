@@ -683,7 +683,7 @@ export const api = {
     request<AuthUser[]>(`/api/auth/recommendations?limit=${limit}`, {}, token),
   getUserPosts: (token: string, username: string) =>
     request<PostItem[]>(`/api/feed/users/${encodeURIComponent(username)}/posts`, {}, token),
-  getNewsFeed: (token: string, params?: { feed_type?: string; community_slug?: string; author_username?: string; sort?: string; limit?: number; source?: string }) => {
+  getNewsFeed: (token: string, params?: { feed_type?: string; community_slug?: string; author_username?: string; sort?: string; limit?: number; offset?: number; source?: string }) => {
     const q = new URLSearchParams()
     if (params?.feed_type) q.set('feed_type', params.feed_type)
     if (params?.community_slug) q.set('community_slug', params.community_slug)
@@ -691,6 +691,7 @@ export const api = {
     if (params?.source) q.set('source', params.source)
     if (params?.sort) q.set('sort', params.sort)
     if (params?.limit) q.set('limit', String(params.limit))
+    if (params?.offset) q.set('offset', String(params.offset))
     const qs = q.toString()
     return request<PostItem[]>(qs ? `/api/feed?${qs}` : '/api/feed', {}, token)
   },
@@ -718,8 +719,13 @@ export const api = {
     }, token),
   togglePostReact: (token: string, postId: number) =>
     request<{ status: string; post_id: number; has_upvoted: boolean; upvote_count: number }>(`/api/feed/posts/${postId}/react`, { method: 'POST' }, token),
-  getPostComments: (token: string, postId: number) =>
-    request<CommentItem[]>(`/api/feed/posts/${postId}/comments`, {}, token),
+  getPostComments: (token: string, postId: number, page?: { limit?: number; offset?: number }) => {
+    const q = new URLSearchParams()
+    if (page?.limit) q.set('limit', String(page.limit))
+    if (page?.offset) q.set('offset', String(page.offset))
+    const qs = q.toString()
+    return request<CommentItem[]>(`/api/feed/posts/${postId}/comments${qs ? `?${qs}` : ''}`, {}, token)
+  },
   createComment: (token: string, postId: number, content: string) =>
     request<CommentItem>(`/api/feed/posts/${postId}/comments`, { method: 'POST', body: JSON.stringify({ content }) }, token),
   deleteComment: (token: string, commentId: number) =>
@@ -779,12 +785,14 @@ export const api = {
   },
   getPublicShop: (shopIdOrSlug: string) =>
     request<ApiShop>(`/api/shop/public/${shopIdOrSlug}`),
-  getProducts: (params?: { category?: string; query?: string; shop_id?: number; sort_by?: string }) => {
+  getProducts: (params?: { category?: string; query?: string; shop_id?: number; sort_by?: string; limit?: number; offset?: number }) => {
     const q = new URLSearchParams()
     if (params?.category) q.set('category', params.category)
     if (params?.query) q.set('query', params.query)
     if (params?.shop_id) q.set('shop_id', String(params.shop_id))
     if (params?.sort_by) q.set('sort_by', params.sort_by)
+    if (params?.limit) q.set('limit', String(params.limit))
+    if (params?.offset) q.set('offset', String(params.offset))
     const qs = q.toString()
     return request<ApiProduct[]>(qs ? `/api/shop/products?${qs}` : '/api/shop/products')
   },
@@ -796,8 +804,13 @@ export const api = {
     request<{ status: string; deleted_product_id: number }>(`/api/shop/products/${productId}`, { method: 'DELETE' }, token),
   createOrder: (token: string, data: { shipping_name: string; shipping_phone: string; shipping_address: string; shipping_city: string; payment_method: string; items: { product_id?: number; product_name: string; price: number; quantity: number; image_url?: string | null }[] }) =>
     request<ApiOrder>('/api/shop/orders', { method: 'POST', body: JSON.stringify(data) }, token),
-  getMyOrders: (token: string) =>
-    request<ApiOrder[]>('/api/shop/orders/me', {}, token),
+  getMyOrders: (token: string, page?: { limit?: number; offset?: number }) => {
+    const q = new URLSearchParams()
+    if (page?.limit) q.set('limit', String(page.limit))
+    if (page?.offset) q.set('offset', String(page.offset))
+    const qs = q.toString()
+    return request<ApiOrder[]>(`/api/shop/orders/me${qs ? `?${qs}` : ''}`, {}, token)
+  },
   getMerchantOrders: (token: string) =>
     request<ApiMerchantOrder[]>('/api/shop/merchant/orders', {}, token),
   updateMerchantOrderStatus: (token: string, orderId: number, status: string) =>
