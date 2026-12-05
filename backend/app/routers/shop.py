@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.cache import cache, make_key
+from app.core.storage import save_upload
 from app.core.dependencies import get_current_user
 from app.core.media import validate_image_file
 from app.db.session import get_db
@@ -96,7 +97,7 @@ async def upload_shop_image(
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"shop_{secrets.token_hex(12)}{ext}"
     dest = SHOPS_DIR / filename
-    dest.write_bytes(contents)
+    save_upload(dest, contents)
     return {"image_url": f"/uploads/shops/{filename}"}
 
 @router.get("/me", response_model=ShopResponse | None)

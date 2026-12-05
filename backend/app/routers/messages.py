@@ -10,6 +10,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.cache import cache, make_key, invalidate_group_messages
+from app.core.storage import save_upload
 from app.core.config import settings
 from app.core.dependencies import get_current_user
 from app.core.media import safe_delete_upload_file, validate_image_file
@@ -309,7 +310,7 @@ async def upload_attachment(
     safe_token = secrets.token_hex(16)
     filename = f"{safe_token}{ext}"
     dest = ATTACHMENTS_DIR / filename
-    dest.write_bytes(contents)
+    save_upload(dest, contents)
 
     content_type = file.content_type or ""
     if content_type.startswith("audio") or ext in (".mp3", ".wav", ".ogg", ".webm", ".m4a"):
@@ -341,7 +342,7 @@ async def upload_group_image(
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"{secrets.token_hex(16)}{ext}"
     dest = MESSAGES_DIR / filename
-    dest.write_bytes(contents)
+    save_upload(dest, contents)
 
     return {"image_url": f"/uploads/messages/{filename}"}
 

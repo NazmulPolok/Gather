@@ -9,6 +9,15 @@ class Settings(BaseSettings):
     access_token_minutes: int = 30
     frontend_origins: str = "http://localhost:5173"
 
+    # Upload storage. Local disk by default; set S3_BUCKET + S3_PUBLIC_BASE_URL to use any
+    # S3-compatible service (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces, ...).
+    s3_bucket: str = ""
+    s3_endpoint_url: str = ""  # leave empty for AWS; e.g. https://<account>.r2.cloudflarestorage.com for R2
+    s3_region: str = "auto"
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_public_base_url: str = ""  # public URL of the bucket / CDN, e.g. https://cdn.example.com
+
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
@@ -28,6 +37,10 @@ class Settings(BaseSettings):
         if value.startswith("postgresql://"):
             return value.replace("postgresql://", "postgresql+psycopg://", 1)
         return value
+
+    @property
+    def s3_enabled(self) -> bool:
+        return bool(self.s3_bucket and self.s3_public_base_url)
 
     @property
     def cors_origins(self) -> list[str]:

@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.storage import save_upload
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import login_limit, otp_limit, signup_limit
 from app.core.media import safe_delete_upload_file, validate_image_file
@@ -236,7 +237,7 @@ async def upload_avatar(
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"{secrets.token_hex(16)}{ext}"
     dest = AVATARS_DIR / filename
-    dest.write_bytes(contents)
+    save_upload(dest, contents)
 
     # Clean up old uploaded avatar if it was a custom upload
     safe_delete_upload_file(AVATARS_DIR, user.avatar_url, "/uploads/avatars/")

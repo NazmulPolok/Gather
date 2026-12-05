@@ -23,7 +23,11 @@ Gather has six areas, each lazy-loaded and reachable by URL (`/chat`, `/feed`, `
 
 Auth: signup/login, and password recovery by emailed one-time code (hashed at rest, attempt-limited). Signup, login and OTP endpoints are rate-limited per IP (`backend/app/core/rate_limit.py`, in-process; move to Redis if you run multiple workers).
 
-The container runs Alembic migrations before starting Uvicorn. Uploaded files are written to `backend/uploads/` and are git-ignored; use object storage (S3/R2) in production.
+The container runs Alembic migrations before starting Uvicorn. Uploaded files go to `backend/uploads/` (git-ignored) by default. To use S3, Cloudflare R2, MinIO or any S3-compatible bucket, set `S3_BUCKET`, `S3_PUBLIC_BASE_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (plus `S3_ENDPOINT_URL` for R2/MinIO) in `.env`; the Docker image already installs `boto3`. Stored URLs stay `/uploads/...` and the API redirects them to the bucket. To move existing files: `cd backend && python scripts/migrate_uploads_to_s3.py` (add `--delete` to remove local copies).
+
+Frontend layout: each view folder keeps its big component plus extracted `icons`, `format`/data files and sub-components; styles live in `frontend/src/styles/*.css` and are imported in a fixed order in `src/main.tsx` (later files override earlier ones, so do not reorder).
+
+Offline support: `frontend/public/sw.js` is a service worker that caches only the app shell (page + hashed JS/CSS). It never touches `/api`, `/uploads` or WebSockets. Each deploy stamps a new version; open tabs see an "update available" bar. If it ever misbehaves, open the site with `?nosw=1` to unregister it and clear its caches. It only registers in production builds.
 
 When hosting the frontend, rewrite all paths to `index.html` (`frontend/vercel.json` does this on Vercel).
 

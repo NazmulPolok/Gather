@@ -1,9 +1,11 @@
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
+from app.core.storage import public_url_for
 from app.core import realtime as _realtime_hooks  # noqa: F401  (registers notification push hooks)
 from app.routers import auth, e2ee, feed, friends, groups, health, members, messages, notifications, realtime, settings as app_settings, shop, watch
 
@@ -27,7 +29,18 @@ UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
 (UPLOAD_DIR / "groups").mkdir(parents=True, exist_ok=True)
 (UPLOAD_DIR / "posts").mkdir(parents=True, exist_ok=True)
 
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+if settings.s3_enabled:
+    # Files already migrated live in the bucket; anything still on local disk is served from there first.
+    @app.get("/uploads/{file_path:path}", include_in_schema=False)
+    def serve_upload(file_path: str):
+        local = (UPLOAD_DIR / file_path).resolve()
+        if local.is_file() and local.is_relative_to(UPLOAD_DIR.resolve()):
+            return FileResponse(local)
+        if not file_path or ".." in file_path.split("/"):
+            raise HTTPException(status_code=404)
+        return RedirectResponse(public_url_for(file_path), status_code=307)
+else:
+    app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 app.include_router(health.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(groups.router, prefix="/api/groups", tags=["groups"])

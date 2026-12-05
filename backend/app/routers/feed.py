@@ -6,6 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.cache import cache, make_key, invalidate_feed
+from app.core.storage import publish_upload, save_upload
 from app.core.dependencies import get_current_user
 from app.core.media import (
     optimize_video_to_1080p,
@@ -550,7 +551,7 @@ async def upload_community_avatar(
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"page_av_{secrets.token_hex(12)}{ext}"
     dest = POSTS_DIR / filename
-    dest.write_bytes(contents)
+    save_upload(dest, contents)
     community.avatar_url = f"/uploads/posts/{filename}"
     db.commit()
     db.refresh(community)
@@ -583,7 +584,7 @@ async def upload_community_banner(
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"page_cov_{secrets.token_hex(12)}{ext}"
     dest = POSTS_DIR / filename
-    dest.write_bytes(contents)
+    save_upload(dest, contents)
     community.banner_url = f"/uploads/posts/{filename}"
     db.commit()
     db.refresh(community)
@@ -654,7 +655,8 @@ async def upload_post_media(
             optimize_video_to_1080p(raw_temp, out_file)
         finally:
             raw_temp.unlink(missing_ok=True)
-            
+
+        publish_upload(out_file)
         video_url = f"/uploads/posts/{out_file.name}"
         return {
             "media_type": "video",
@@ -666,7 +668,7 @@ async def upload_post_media(
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"{secrets.token_hex(16)}{ext}"
     dest = POSTS_DIR / filename
-    dest.write_bytes(contents)
+    save_upload(dest, contents)
 
     return {
         "media_type": "image",

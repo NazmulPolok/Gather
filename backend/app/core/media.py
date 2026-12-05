@@ -4,6 +4,8 @@ import shutil
 import subprocess
 from fastapi import HTTPException
 
+from app.core.storage import delete_remote
+
 ALLOWED_IMAGE_TYPES = {
     "image/jpeg": ".jpg",
     "image/png": ".png",
@@ -22,6 +24,7 @@ ALLOWED_VIDEO_TYPES = {
 
 MAX_IMAGE_SIZE = 15 * 1024 * 1024   # 15MB
 MAX_VIDEO_SIZE = 250 * 1024 * 1024  # 250MB
+
 
 
 def get_ffmpeg_cmd() -> str | None:
@@ -138,6 +141,7 @@ def safe_delete_upload_file(base_dir: Path, url_path: str | None, prefix: str) -
         return
     try:
         filename = Path(url_path.removeprefix(prefix)).name
+        delete_remote(prefix.strip("/").removeprefix("uploads/"), filename)
         target = (base_dir / filename).resolve()
         if target.is_file() and target.is_relative_to(base_dir.resolve()):
             target.unlink(missing_ok=True)

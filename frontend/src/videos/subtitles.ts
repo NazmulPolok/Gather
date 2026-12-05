@@ -1,0 +1,36 @@
+// Subtitle definition with full timeline coverage for interactive transcripts
+export const SAMPLE_SUBTITLES: Record<string, { start: number; end: number; text: string }[]> = {
+  en: [
+    { start: 0, end: 5, text: 'Welcome to this video stream! Today we are exploring modern software architecture.' },
+    { start: 5, end: 12, text: 'We will look into adaptive bitrate streaming, video chunking, and real-time features.' },
+    { start: 12, end: 20, text: 'Notice how the player seamlessly switches bitrates and renders closed captions in WebVTT format.' },
+    { start: 20, end: 30, text: 'Feel free to leave a comment or send a Super Chat to support the channel!' },
+    { start: 30, end: 45, text: 'Our media pipeline ingests the raw upload and routes it to distributed transcoding workers.' },
+    { start: 45, end: 60, text: 'Multi-resolution ladders (240p up to 4K) are packaged into HLS manifests and cached globally across CDN edge points.' },
+    { start: 60, end: 75, text: 'The player dynamically monitors network throughput and buffer health for zero interruption.' },
+    { start: 75, end: 95, text: 'Creators can track real-time analytics, audience retention, and copyright protection in Creator Studio.' },
+    { start: 95, end: 120, text: "Thank you for watching! Don't forget to subscribe, share, and explore our playlists below." },
+  ],
+  bn: [
+    { start: 0, end: 5, text: 'আমাদের এই ভিডিও স্ট্রিমে স্বাগতম! আজ আমরা আধুনিক সফটওয়্যার আর্কিটেকচার নিয়ে আলোচনা করছি।' },
+    { start: 5, end: 12, text: 'আমরা অ্যাডাপটিভ বিটরেট স্ট্রিমিং ও রিয়েল-টাইম ফিচারসমূহ পর্যবেক্ষণ করব।' },
+    { start: 12, end: 20, text: 'প্লেয়ারটি স্বয়ংক্রিয়ভাবে রেজোলিউশন পরিবর্তন এবং সাবটাইটেল প্রদর্শন করতে সক্ষম।' },
+    { start: 20, end: 30, text: 'চ্যানেলকে সাপোর্ট করার জন্য কমেন্ট অথবা সুপার চ্যাট পাঠাতে পারেন!' },
+    { start: 30, end: 45, text: 'আমাদের ডেডিকেটেড মিডিয়া পাইপলাইন আপলোড ফাইল গ্রহণ করে ট্রান্সকোডিং কর্মীদের কাছে পাঠায়।' },
+    { start: 45, end: 60, text: '২৪০p থেকে ৪K রেজোলিউশন তৈরি করে HLS ফরম্যাটে বিশ্বব্যাপী CDN-এ ক্যাশ করা হয়।' },
+    { start: 60, end: 75, text: 'প্লেয়ার স্বয়ংক্রিয়ভাবে নেটওয়ার্ক স্পিড ও বাফার হেলথ পর্যবেক্ষণ করে নিরবচ্ছিন্ন স্ট্রিমিং নিশ্চিত করে।' },
+    { start: 75, end: 95, text: 'ক্রিয়েটর স্টুডিওতে অ্যানালিটিক্স ও কপিরাইট সুরক্ষা রিয়েল-টাইমে মনিটর করা যায়।' },
+    { start: 95, end: 120, text: 'দেখার জন্য ধন্যবাদ! সাবস্ক্রাইব করুন এবং আমাদের প্লেলিস্টগুলো উপভোগ করুন।' },
+  ],
+  es: [
+    { start: 0, end: 5, text: '¡Bienvenidos a este video! Hoy estamos explorando arquitectura moderna.' },
+    { start: 5, end: 12, text: 'Veremos transmisión de tasa de bits adaptativa y funciones en tiempo real.' },
+    { start: 12, end: 20, text: 'El reproductor cambia resoluciones y muestra subtítulos en formato WebVTT.' },
+    { start: 20, end: 30, text: '¡Deja un comentario o envía un Super Chat para apoyar el canal!' },
+    { start: 30, end: 45, text: 'Nuestra canalización de medios distribuye la codificación a múltiples trabajadores.' },
+    { start: 45, end: 60, text: 'Generamos resoluciones desde 240p hasta 4K empaquetadas en manifiestos HLS distribuidos por CDN.' },
+    { start: 60, end: 75, text: 'El reproductor optimiza el ancho de banda y la salud del búfer en tiempo real.' },
+    { start: 75, end: 95, text: 'Los creadores monitorean análisis y derechos de autor en Creator Studio.' },
+    { start: 95, end: 120, text: '¡Gracias por vernos! No olvides suscribirte y compartir.' },
+  ],
+}

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.cache import cache, make_key, invalidate_groups_cache
+from app.core.storage import save_upload
 from app.core.dependencies import get_current_user
 from app.core.media import safe_delete_upload_file, validate_image_file
 from app.db.session import get_db
@@ -221,7 +222,7 @@ async def upload_group_avatar(
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"{secrets.token_hex(16)}{ext}"
     dest = GROUPS_DIR / filename
-    dest.write_bytes(contents)
+    save_upload(dest, contents)
 
     # Clean up previous group avatar if custom file
     safe_delete_upload_file(GROUPS_DIR, group.avatar_url, "/uploads/groups/")
