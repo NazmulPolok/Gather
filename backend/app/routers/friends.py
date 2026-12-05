@@ -17,7 +17,6 @@ router = APIRouter()
 
 
 def invalidate_friend_caches():
-    invalidate_friend_caches()
     cache.delete_pattern("gather:friends:*")
     cache.delete_pattern("gather:recommendations:*")
 

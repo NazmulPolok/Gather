@@ -4,7 +4,7 @@ import { api, type NotificationFeed, type NotificationItem } from '../api/client
 
 const EMPTY_FEED: NotificationFeed = { items: [], unread_count: 0 }
 
-export function NotificationCenter({ token, onSelect, onUnreadGroups }: { token: string; onSelect: (item: NotificationItem) => void; onUnreadGroups: (counts: Record<number, number>) => void }) {
+export function NotificationCenter({ token, onSelect, onUnreadGroups, refreshSignal = 0, realtimeConnected = false }: { token: string; onSelect: (item: NotificationItem) => void; onUnreadGroups: (counts: Record<number, number>) => void; refreshSignal?: number; realtimeConnected?: boolean }) {
   const [feed, setFeed] = useState<NotificationFeed>(EMPTY_FEED)
   const [open, setOpen] = useState(false)
   const [problem, setProblem] = useState('')
@@ -37,12 +37,18 @@ export function NotificationCenter({ token, onSelect, onUnreadGroups }: { token:
 
   useEffect(() => {
     void refresh()
-    const timer = window.setInterval(() => { void refresh() }, 5000)
+    // With the live socket connected, polling is only a safety net; without it, poll fast as before.
+    const timer = window.setInterval(() => { void refresh() }, realtimeConnected ? 60000 : 5000)
     return () => {
       window.clearInterval(timer)
       if (alertTimer.current) window.clearTimeout(alertTimer.current)
     }
-  }, [refresh])
+  }, [refresh, realtimeConnected])
+
+  // The server announced a new notification: fetch immediately.
+  useEffect(() => {
+    if (refreshSignal > 0) void refresh()
+  }, [refreshSignal, refresh])
 
   async function selectNotification(item: NotificationItem) {
     try {

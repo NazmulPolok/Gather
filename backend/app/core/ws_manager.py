@@ -1,3 +1,4 @@
+import asyncio
 from typing import Any
 from fastapi import WebSocket
 
@@ -67,3 +68,48 @@ class ConnectionManager:
 
 
 manager = ConnectionManager()
+
+
+class UserChannels:
+    """One long-lived socket per browser tab, keyed by user (not by group).
+
+    Used for account-wide events such as new notifications. Sync (threadpool)
+    endpoints can call ``push_threadsafe`` because it hands the send to the
+    event loop that owns the sockets.
+    """
+
+    def __init__(self) -> None:
+        self._sockets: dict[int, set[WebSocket]] = {}
+        self._loop: asyncio.AbstractEventLoop | None = None
+
+    async def connect(self, websocket: WebSocket, user_id: int) -> None:
+        await websocket.accept()
+        self._loop = asyncio.get_running_loop()
+        self._sockets.setdefault(user_id, set()).add(websocket)
+
+    def disconnect(self, websocket: WebSocket, user_id: int) -> None:
+        sockets = self._sockets.get(user_id)
+        if sockets is None:
+            return
+        sockets.discard(websocket)
+        if not sockets:
+            del self._sockets[user_id]
+
+    def has_connections(self) -> bool:
+        return bool(self._sockets)
+
+    async def push(self, user_id: int, data: dict[str, Any]) -> None:
+        for ws in list(self._sockets.get(user_id, ())):
+            try:
+                await ws.send_json(data)
+            except Exception:
+                self.disconnect(ws, user_id)
+
+    def push_threadsafe(self, user_id: int, data: dict[str, Any]) -> None:
+        loop = self._loop
+        if loop is None or loop.is_closed() or user_id not in self._sockets:
+            return
+        asyncio.run_coroutine_threadsafe(self.push(user_id, data), loop)
+
+
+user_channels = UserChannels()

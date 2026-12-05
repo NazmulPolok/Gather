@@ -683,7 +683,11 @@ export function ChatHome({
     }
     fetchMembers()
 
+    // New messages arrive over the group WebSocket; polling is only a fallback while it is down.
+    let tick = 0
     const interval = window.setInterval(() => {
+      tick += 1
+      if (wsRef.current?.readyState === WebSocket.OPEN && tick % 6 !== 0) return
       void loadMessages(groupId, true)
       fetchMembers()
     }, 5000)

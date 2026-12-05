@@ -5,6 +5,7 @@ import { AuthForm } from './auth/AuthForm'
 import { NotificationCenter } from './notifications/NotificationCenter'
 import { SettingsMenu } from './settings/SettingsMenu'
 import { UserAvatar } from './components/UserAvatar'
+import { useUserSocket } from './realtime/useUserSocket'
 import type { CartItem, UserShop } from './shop/ShopView'
 
 // Each major view is loaded on demand so the first page load stays small.
@@ -43,6 +44,8 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState(Boolean(token))
   const [sessionError, setSessionError] = useState('')
   const [sessionAttempt, setSessionAttempt] = useState(0)
+  // Server pushes a "notification" event over one account-wide socket; bumping this makes the bell refetch at once.
+  const [notificationSignal, setNotificationSignal] = useState(0)
   const [notificationTarget, setNotificationTarget] = useState<NotificationItem | null>(null)
   const [unreadGroups, setUnreadGroups] = useState<Record<number, number>>({})
   const [theme, setTheme] = useState<Theme>(() => localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light')
@@ -229,6 +232,10 @@ export default function App() {
     setCart([])
     setNotificationTarget(null)
   }
+
+  const realtimeConnected = useUserSocket(token && user ? token : null, event => {
+    if (event.type === 'notification') setNotificationSignal(n => n + 1)
+  })
 
   const handleNotificationSelect = useCallback((item: NotificationItem) => setNotificationTarget(item), [])
   const handleNotificationHandled = useCallback(() => setNotificationTarget(null), [])
@@ -488,6 +495,8 @@ export default function App() {
               {/* 4. Notification */}
               <NotificationCenter
                 token={token}
+                refreshSignal={notificationSignal}
+                realtimeConnected={realtimeConnected}
                 onSelect={handleNotificationSelect}
                 onUnreadGroups={handleUnreadGroups}
               />
