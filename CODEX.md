@@ -1048,3 +1048,9 @@ These entries summarize prior work and requests gathered before this maintenance
 - **Done:** One commit on `main` (the user's existing branch; no branch switch) with all project changes from this work.
 - **Not completed / remaining:** Left out the stray, empty root `package-lock.json` (unrelated, not created on purpose). Not pushed.
 - **Verification:** `git status` after the commit shows only that file as untracked.
+
+### 2026-12-06: Summary of changes for the user
+
+- **Request:** The user asked for an explanation of every change made in this work.
+- **Done:** Gave a plain-language summary in chat of the refresh change and steps 1–4 (commit `3de2def`). No code changed.
+- **Not completed / remaining:** None for this request.
