@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.cache import cache, invalidate_feed, make_key
 from app.core.dependencies import get_current_user
+from app.services.visibility import get_visible_post_or_404
 from app.db.session import get_db
 from app.models.community import Community, CommunityMember
 from app.models.post import Post, PostComment, PostReaction
@@ -42,9 +43,9 @@ def _get_community_or_404(db: Session, slug: str) -> Community:
     return community
 
 
-def _get_post_or_404(db: Session, post_id: int) -> Post:
-    post = db.scalar(select(Post).where(Post.id == post_id, Post.is_deleted.is_(False)))
-    if not post:
+def _get_post_or_404(db: Session, post_id: int, viewer_id: int) -> Post:
+    post = get_visible_post_or_404(db, post_id, viewer_id, detail="Video not found")
+    if post.is_deleted:
         raise HTTPException(status_code=404, detail="Video not found")
     return post
 
@@ -201,7 +202,7 @@ def record_watch_history(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> WatchHistoryItemOut:
-    _get_post_or_404(db, post_id)
+    _get_post_or_404(db, post_id, user.id)
     existing = db.scalar(
         select(WatchHistory).where(
             WatchHistory.user_id == user.id,
@@ -274,7 +275,7 @@ def toggle_watch_later(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict[str, object]:
-    _get_post_or_404(db, post_id)
+    _get_post_or_404(db, post_id, user.id)
     existing = db.scalar(
         select(WatchLater).where(
             WatchLater.user_id == user.id,
@@ -372,7 +373,7 @@ def toggle_playlist_item(
         raise HTTPException(status_code=404, detail="Playlist not found")
     if pl.user_id != user.id:
         raise HTTPException(status_code=403, detail="Not authorized to modify this playlist")
-    _get_post_or_404(db, post_id)
+    _get_post_or_404(db, post_id, user.id)
 
     existing = db.scalar(
         select(WatchPlaylistItem).where(
@@ -563,35 +564,18 @@ def create_super_thanks(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> WatchSuperThanksOut:
-    _get_post_or_404(db, post_id)
-    tip = WatchSuperThanks(
-        post_id=post_id,
-        sender_id=user.id,
-        amount=payload.amount,
-        message=payload.message.strip() if payload.message else None,
-    )
-    db.add(tip)
-    db.commit()
-    db.refresh(tip)
-    sender_name = f"{user.first_name} {user.last_name}".strip() or user.username
-    return WatchSuperThanksOut(
-        id=tip.id,
-        post_id=tip.post_id,
-        sender_username=user.username,
-        sender_name=sender_name,
-        amount=tip.amount,
-        message=tip.message,
-        created_at=tip.created_at,
-    )
+    _get_post_or_404(db, post_id, user.id)
+    # There is no payment processing, so recording "tips" would create money records with no money behind them.
+    raise HTTPException(status_code=501, detail="Super Thanks is not available yet: payments are not supported.")
 
 
 @router.get("/posts/{post_id}/super-thanks", response_model=list[WatchSuperThanksOut])
 def list_super_thanks(
     post_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ) -> list[WatchSuperThanksOut]:
-    _get_post_or_404(db, post_id)
+    _get_post_or_404(db, post_id, user.id)
     rows = db.execute(
         select(WatchSuperThanks, User)
         .join(User, WatchSuperThanks.sender_id == User.id)

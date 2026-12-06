@@ -14,10 +14,10 @@ interface CourierTrackingModalProps {
 export function CourierTrackingModal({
   token,
   orderCode,
-  courierName = 'Steadfast Courier',
-  trackingId = `TRK-${Math.floor(1000000 + Math.random() * 9000000)}`,
-  status = 'In Transit',
-  destinationCity = 'Dhaka',
+  courierName = 'Not assigned yet',
+  trackingId = 'Not assigned yet',
+  status = 'Processing',
+  destinationCity = '',
   onClose,
 }: CourierTrackingModalProps) {
   const [liveData, setLiveData] = useState<{
@@ -56,40 +56,8 @@ export function CourierTrackingModal({
   const displayCity = liveData?.destination_city || destinationCity
   const isDelivered = displayStatus.toLowerCase() === 'delivered'
 
-  const steps = liveData?.checkpoints?.length
-    ? liveData.checkpoints.map(c => ({ title: c.title, desc: c.desc, date: c.time, done: c.done }))
-    : [
-        {
-          title: 'Order Confirmed & Label Created',
-          desc: 'Merchant printed shipping label and packed items',
-          date: 'Today, 09:30 AM',
-          done: true,
-        },
-        {
-          title: 'Picked Up by Courier',
-          desc: `${displayCourier} dispatched driver and collected package from Hub`,
-          date: 'Today, 11:45 AM',
-          done: true,
-        },
-        {
-          title: 'Arrived at Central Sorting Center',
-          desc: `Scanned at ${displayCity} Central Logistics Gateway`,
-          date: 'Today, 02:15 PM',
-          done: true,
-        },
-        {
-          title: 'Out for Delivery',
-          desc: `Assigned to delivery courier rider for doorstep handover`,
-          date: isDelivered ? 'Today, 04:30 PM' : 'Expected within 4 hours',
-          done: isDelivered || displayStatus.toLowerCase().includes('way') || displayStatus.toLowerCase().includes('transit'),
-        },
-        {
-          title: 'Delivered to Customer',
-          desc: 'Handover complete. Digital proof of delivery signed.',
-          date: isDelivered ? 'Today, 05:20 PM' : 'Pending delivery',
-          done: isDelivered,
-        },
-      ]
+  // Only real checkpoints from the server; nothing is invented while loading or on error.
+  const steps = (liveData?.checkpoints ?? []).map(c => ({ title: c.title, desc: c.desc, date: c.time, done: c.done }))
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
@@ -192,28 +160,6 @@ export function CourierTrackingModal({
           ))}
         </div>
 
-        {/* Rider / Support Footer */}
-        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-blue-600 dark:text-blue-400 shrink-0">
-              <circle cx="18.5" cy="17.5" r="3.5" />
-              <circle cx="5.5" cy="17.5" r="3.5" />
-              <circle cx="15" cy="5" r="1" />
-              <path d="M12 17.5V14l-3-3 4-3 2 3h2" />
-            </svg>
-            <div>
-              <span className="font-bold text-slate-800 dark:text-slate-200 block">Rider: Md. Rafiq</span>
-              <span className="text-[10px] text-slate-400">+880 1811-928374</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => alert('Courier rider has been notified of your inquiry.')}
-            className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs hover:bg-slate-200 transition"
-          >
-            Contact Rider
-          </button>
-        </div>
       </div>
     </div>
   )

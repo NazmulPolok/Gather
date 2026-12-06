@@ -224,7 +224,7 @@ export function ShopView({
       subdomain: 'gather-store',
       announcementBar: {
         enabled: true,
-        text: 'Free express delivery on orders over $50 | Use code FREESHIP',
+        text: 'Free express delivery on orders over $50',
       },
       heroBanner: {
         heading: 'Handcrafted Goods & Modern Essentials',
@@ -1046,20 +1046,10 @@ export function ShopView({
   const orderTotal = Math.max(0, cartSubtotal - (appliedCoupon?.code === 'FREESHIP' ? 0 : discountAmount) + shippingFee)
 
   function handleApplyCoupon(code: string) {
-    setCouponError('')
-    const normalized = code.trim().toUpperCase()
-    if (!normalized) return
-    const match = coupons.find(c => c.code === normalized && c.isActive)
-    if (!match) {
-      setCouponError('Invalid or inactive promo code. Try SAVE20, FREESHIP, or WELCOME10.')
-      return
-    }
-    if (cartSubtotal < match.minSpend) {
-      setCouponError(`Minimum spend of $${match.minSpend} required for promo code ${match.code}.`)
-      return
-    }
-    setAppliedCoupon(match)
-    setCouponInput('')
+    // Promo codes only ever existed in the merchant's browser and were never applied to the saved order,
+    // so customers saw a discount they were not given. Disabled until coupons are validated server-side.
+    if (!code.trim()) return
+    setCouponError('Promo codes are not available yet.')
   }
 
   function addToCart(product: Product, quantity = 1) {
@@ -1111,12 +1101,10 @@ export function ShopView({
           shipping_address: shippingAddress.trim(),
           shipping_city: shippingCity.trim(),
           payment_method: paymentMethod,
+          // The server prices the order from its own product records; only ids and quantities are sent.
           items: cart.map(i => ({
-            product_id: !isNaN(Number(i.product.id)) ? Number(i.product.id) : undefined,
-            product_name: i.product.name,
-            price: i.product.price,
+            product_id: Number(i.product.id),
             quantity: i.quantity,
-            image_url: i.product.image,
           })),
         }
 
@@ -2162,8 +2150,6 @@ export function ShopView({
                             onClick={() =>
                               setActiveTrackingOrder({
                                 orderCode: order.orderCode,
-                                courierName: 'Steadfast Courier',
-                                trackingId: `TRK-${order.id}9482`,
                                 status: order.status,
                                 destinationCity: order.shippingCity,
                               })
@@ -2874,8 +2860,8 @@ export function ShopView({
             <div className="merchant-settings-view">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                 <div>
-                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Finances, Ledger & Merchant Payouts</h3>
-                  <small style={{ color: 'var(--muted)' }}>Request direct withdrawal of your store earnings to your bank account or MFS</small>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>Finances</h3>
+                  <small style={{ color: 'var(--muted)' }}>Sales from your orders. Online payments and payouts are not available yet.</small>
                 </div>
                 <button
                   type="button"
@@ -2883,25 +2869,20 @@ export function ShopView({
                   onClick={() => setShowFinanceModal(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <IconCard size={14} /> Request Payout / View Ledger
+                  <IconCard size={14} /> View finances
                 </button>
               </div>
 
               <div className="merchant-kpi-grid" style={{ marginBottom: '20px' }}>
                 <div className="merchant-kpi-card" style={{ padding: '16px' }}>
-                  <span className="kpi-label">Available for Payout</span>
+                  <span className="kpi-label">Total sales</span>
                   <strong className="kpi-value" style={{ color: '#10b981' }}>${merchantStats.totalRevenue.toFixed(2)}</strong>
-                  <small className="kpi-helper">Cleared & ready for transfer</small>
+                  <small className="kpi-helper">From your products in customer orders</small>
                 </div>
                 <div className="merchant-kpi-card" style={{ padding: '16px' }}>
-                  <span className="kpi-label">Escrow / Pending</span>
-                  <strong className="kpi-value" style={{ color: '#f59e0b' }}>$1,280.00</strong>
-                  <small className="kpi-helper">Orders currently in transit</small>
-                </div>
-                <div className="merchant-kpi-card" style={{ padding: '16px' }}>
-                  <span className="kpi-label">Settlement Cadence</span>
-                  <strong className="kpi-value">T+2 Daily</strong>
-                  <small className="kpi-helper">Automatic bank deposit</small>
+                  <span className="kpi-label">Payouts</span>
+                  <strong className="kpi-value">Not available yet</strong>
+                  <small className="kpi-helper">Gather does not hold or transfer merchant funds</small>
                 </div>
               </div>
             </div>
@@ -3401,8 +3382,6 @@ export function ShopView({
                         onClick={() =>
                           setActiveTrackingOrder({
                             orderCode: order.id,
-                            courierName: 'Steadfast Courier',
-                            trackingId: `TRK-${order.id.replace(/\D/g, '') || '892014'}`,
                             status: order.status,
                             destinationCity: order.shippingAddress.city,
                           })
@@ -4556,7 +4535,7 @@ export function ShopView({
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <input
                         type="text"
-                        placeholder="Try SAVE20, FREESHIP, WELCOME10"
+                        placeholder="Promo codes coming soon"
                         value={couponInput}
                         onChange={e => setCouponInput(e.target.value.toUpperCase())}
                         style={{ flex: 1, padding: '8px 12px', borderRadius: '10px', border: '1px solid var(--line)', background: 'var(--paper)', fontSize: '13px', textTransform: 'uppercase', fontWeight: 700 }}
@@ -4665,8 +4644,6 @@ export function ShopView({
                     className="button button-secondary"
                     onClick={() => setActiveTrackingOrder({
                       orderCode: lastPlacedOrder.id,
-                      courierName: 'Steadfast Courier',
-                      trackingId: `TRK-${lastPlacedOrder.id.replace(/\D/g, '') || '918294'}`,
                       status: 'Processing',
                       destinationCity: lastPlacedOrder.shippingAddress.city,
                     })}
@@ -4933,10 +4910,10 @@ export function ShopView({
         <CourierTrackingModal
           token={token || undefined}
           orderCode={activeTrackingOrder.orderCode}
-          courierName={activeTrackingOrder.courierName || 'Steadfast Courier'}
+          courierName={activeTrackingOrder.courierName}
           trackingId={activeTrackingOrder.trackingId}
-          status={activeTrackingOrder.status || 'In Transit'}
-          destinationCity={activeTrackingOrder.destinationCity || 'Dhaka'}
+          status={activeTrackingOrder.status}
+          destinationCity={activeTrackingOrder.destinationCity}
           onClose={() => setActiveTrackingOrder(null)}
         />
       )}

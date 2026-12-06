@@ -26,7 +26,15 @@ function parseLocation(): { view: View; username: string } {
     return { view: 'profile', username: name === 'me' ? '' : name }
   }
   const match = VIEW_PATHS.find(v => v === parts[0])
-  return { view: match ?? 'chat', username: '' }
+  return { view: match ?? 'feed', username: '' }
+}
+
+// A page refresh always lands on the News Feed; opening a link directly (new tab, shared URL) still honours the path.
+function initialRoute(): { view: View; username: string } {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  if (nav?.type !== 'reload') return parseLocation()
+  if (window.location.pathname !== '/feed') window.history.replaceState(null, '', '/feed')
+  return { view: 'feed', username: '' }
 }
 
 function pathForRoute(view: View, username: string): string {
@@ -50,7 +58,7 @@ export default function App() {
   const [unreadGroups, setUnreadGroups] = useState<Record<number, number>>({})
   const [theme, setTheme] = useState<Theme>(() => localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light')
   // The URL is the source of truth for the current view, so refresh, Back/Forward and shared links work.
-  const [route, setRoute] = useState(parseLocation)
+  const [route, setRoute] = useState(initialRoute)
   const currentView = route.view
   const profileUsername = route.username
   const setCurrentView = useCallback((view: View) => setRoute(r => ({ ...r, view })), [])
@@ -622,6 +630,7 @@ export default function App() {
             onOpenShop={handleOpenShopFromSettings}
             onOpenWatch={handleOpenPageFromSettings}
             onSignOut={signOut}
+            onSessionRenewed={signedIn}
           />
         ) : currentView === 'feed' ? (
           <NewsFeed

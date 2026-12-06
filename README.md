@@ -11,6 +11,14 @@ React/Vite frontend, FastAPI backend, PostgreSQL database.
 
 Deploy `frontend/` to Vercel, and deploy `backend/` as a Docker service on a container host. Use managed PostgreSQL and object storage for production.
 
+## Running the tests
+
+The backend suite (`backend/tests/`) runs against a separate PostgreSQL database whose name must end in `_test`. By default it is `<your database>_test` on the same server, created automatically; set `TEST_DATABASE_URL` to use another one. Each run rebuilds the schema with `alembic upgrade head`, so it also proves the migrations work on an empty database. Redis, background jobs and the real uploads folder are not touched.
+
+```bash
+docker compose exec backend sh -c 'pip install -q -e ".[test]" && python -m pytest'
+```
+
 ## What's in the app
 
 Gather has six areas, each lazy-loaded and reachable by URL (`/chat`, `/feed`, `/watch`, `/shop`, `/settings`, `/u/<username>`):
@@ -31,4 +39,4 @@ Offline support: `frontend/public/sw.js` is a service worker that caches only th
 
 When hosting the frontend, rewrite all paths to `index.html` (`frontend/vercel.json` does this on Vercel).
 
-Set `FRONTEND_ORIGINS` to a comma-separated list of allowed frontend origins. Never use the development JWT secret in production. In Vercel, set `VITE_API_URL` to the public HTTPS URL for the separately deployed FastAPI container.
+Set `FRONTEND_ORIGINS` to a comma-separated list of allowed frontend origins. In production set `ENVIRONMENT=production`; the API then refuses to start unless `JWT_SECRET_KEY` is a random value of at least 32 characters. Access tokens carry a per-user `token_version`: resetting a password or using Settings → "Sign out of all other devices" revokes every earlier token. In Vercel, set `VITE_API_URL` to the public HTTPS URL for the separately deployed FastAPI container.

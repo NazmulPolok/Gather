@@ -23,6 +23,12 @@ dependencies = [
 
 [project.optional-dependencies]
 s3 = ["boto3>=1.34"]
+test = ["pytest>=8", "httpx>=0.27"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning", "ignore:Cannot correctly sort tables"]

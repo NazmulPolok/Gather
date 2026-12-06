@@ -1,15 +1,31 @@
+import asyncio
+from contextlib import asynccontextmanager
+import os
 from pathlib import Path
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
-from app.core.storage import public_url_for
+from app.core.media import ATTACHMENT_EXTENSIONS
+from app.core.storage import UPLOAD_ROOT, public_url_for
 from app.core import realtime as _realtime_hooks  # noqa: F401  (registers notification push hooks)
 from app.routers import auth, e2ee, feed, friends, groups, health, members, messages, notifications, realtime, settings as app_settings, shop, watch
 
-app = FastAPI(title="Group Chat API", version="0.1.0")
+from app.services.maintenance import run_periodic_maintenance
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # DISABLE_BACKGROUND_JOBS=1 is used by the test suite.
+    task = None if os.environ.get("DISABLE_BACKGROUND_JOBS") else asyncio.create_task(run_periodic_maintenance())
+    yield
+    if task is not None:
+        task.cancel()
+
+
+app = FastAPI(title="Group Chat API", version="0.1.0", lifespan=lifespan)
 
 cors_regex = r".*" if settings.allow_all_origins else r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
 origins_list = [] if settings.allow_all_origins else settings.cors_origins
@@ -23,7 +39,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+@app.middleware("http")
+async def harden_upload_responses(request: Request, call_next):
+    """User uploads are served from the API origin, so stop browsers from ever running them.
+
+    nosniff + a sandboxing CSP neutralise a file that pretends to be HTML/script, and documents are
+    forced to download instead of rendering inline. Images, audio and video still display normally.
+    """
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/uploads/"):
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self'; media-src 'self'; sandbox"
+        if path.startswith("/uploads/attachments/"):
+            ext = Path(path).suffix.lower()
+            if ATTACHMENT_EXTENSIONS.get(ext) not in ("image", "voice", "video"):
+                response.headers["Content-Disposition"] = "attachment"
+    return response
+
+
+UPLOAD_DIR = UPLOAD_ROOT
 (UPLOAD_DIR / "avatars").mkdir(parents=True, exist_ok=True)
 (UPLOAD_DIR / "messages").mkdir(parents=True, exist_ok=True)
 (UPLOAD_DIR / "groups").mkdir(parents=True, exist_ok=True)

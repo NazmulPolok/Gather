@@ -1,8 +1,23 @@
-from pydantic import field_validator
+import logging
+
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+# Placeholder secrets that ship in this repo; never acceptable outside local development.
+_KNOWN_WEAK_SECRETS = {
+    "development-only-change-me",
+    "replace-with-long-random-secret",
+    "change-me",
+    "secret",
+}
+_DEV_ENVIRONMENTS = {"development", "dev", "local", "test"}
+_MIN_SECRET_LENGTH = 32
+
+
 class Settings(BaseSettings):
+    # "development" (default) or "production"/"staging". Set ENVIRONMENT=production on every deploy.
+    environment: str = "development"
     database_url: str = "postgresql+psycopg://groupchat:groupchat-local-password@localhost:5432/groupchat"
     redis_url: str = "redis://redis:6379/0"
     jwt_secret_key: str = "development-only-change-me"
@@ -37,6 +52,23 @@ class Settings(BaseSettings):
         if value.startswith("postgresql://"):
             return value.replace("postgresql://", "postgresql+psycopg://", 1)
         return value
+
+    @model_validator(mode="after")
+    def require_strong_jwt_secret(self) -> "Settings":
+        weak = self.jwt_secret_key in _KNOWN_WEAK_SECRETS or len(self.jwt_secret_key) < _MIN_SECRET_LENGTH
+        if not weak:
+            return self
+        if self.environment.strip().lower() in _DEV_ENVIRONMENTS:
+            logging.getLogger("app.config").warning(
+                "JWT_SECRET_KEY is a placeholder or shorter than %d characters. "
+                "This is only tolerated because ENVIRONMENT=%s.", _MIN_SECRET_LENGTH, self.environment,
+            )
+            return self
+        raise ValueError(
+            f"JWT_SECRET_KEY must be a random value of at least {_MIN_SECRET_LENGTH} characters when "
+            f"ENVIRONMENT={self.environment!r}. Generate one with: "
+            "python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+        )
 
     @property
     def s3_enabled(self) -> bool:

@@ -9,9 +9,12 @@ class ConnectionManager:
         self._rooms: dict[int, dict[WebSocket, dict[str, Any]]] = {}
         # user_id -> set[WebSocket]
         self._user_sockets: dict[int, set[WebSocket]] = {}
+        # Event loop that owns the sockets, so sync (threadpool) endpoints can broadcast safely.
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     async def connect(self, websocket: WebSocket, group_id: int, user_info: dict[str, Any]):
         await websocket.accept()
+        self._loop = asyncio.get_running_loop()
         if group_id not in self._rooms:
             self._rooms[group_id] = {}
         self._rooms[group_id][websocket] = user_info
@@ -65,6 +68,40 @@ class ConnectionManager:
                 dead.append(ws)
         for ws in dead:
             self.disconnect(ws, group_id)
+
+
+    def _run_threadsafe(self, coro, timeout: float) -> None:
+        loop = self._loop
+        if loop is None or loop.is_closed():
+            coro.close()
+            return
+        future = asyncio.run_coroutine_threadsafe(coro, loop)
+        try:
+            # Waiting keeps events in order and delivered before the HTTP response, as before.
+            future.result(timeout=timeout)
+        except Exception:
+            pass
+
+    def broadcast_threadsafe(self, group_id: int, data: dict[str, Any], timeout: float = 5.0) -> None:
+        """Broadcast from a sync endpoint running in the threadpool (never from the event loop)."""
+        if group_id not in self._rooms:
+            return
+        self._run_threadsafe(self.broadcast_to_group(group_id, data), timeout)
+
+    async def close_user_in_group(self, group_id: int, user_id: int, code: int = 4003) -> None:
+        for ws, info in list(self._rooms.get(group_id, {}).items()):
+            if info.get("user_id") == user_id:
+                try:
+                    await ws.close(code=code)
+                except Exception:
+                    pass
+                self.disconnect(ws, group_id)
+
+    def close_user_in_group_threadsafe(self, group_id: int, user_id: int) -> None:
+        """Drop a removed member's live sockets so they stop receiving the group's messages."""
+        if group_id not in self._rooms:
+            return
+        self._run_threadsafe(self.close_user_in_group(group_id, user_id), 5.0)
 
 
 manager = ConnectionManager()

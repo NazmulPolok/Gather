@@ -869,3 +869,182 @@ These entries summarize prior work and requests gathered before this maintenance
   - `npm run build`: **0 errors**.
 
 
+
+### 2026-12-06: Full project analysis and recommended changes
+- **Request:** Analyse the full project and report what changes are needed.
+- **Answered (no code changed):** Reviewed backend core, all 14 routers, schemas, deploy files, and frontend API client, chat, E2EE, realtime and calls. Findings were reported in priority order:
+  - **P0, features misrepresented:** E2EE is not active (`encryptE2EEMessage` is never called; messages are stored in plaintext; the shared key is derived only from user IDs) while the UI claims end-to-end encryption. Server-side safety numbers are marked `verified`. Calls have no `RTCPeerConnection`. Sessions are seeded fake data. Payouts, coupons and order tracking checkpoints are simulated.
+  - **P0, access control:** `reply_to_id` is not scoped to the group (leaks messages from other groups). The anonymous sender's real `sender_id` is broadcast over the WebSocket. `/feed/users/{username}/posts`, single post, comments and reactions ignore audience, trash and archive state. Private-community posts appear in the feed. Order tracking is an IDOR. Merchant orders are matched by product name (leaks other shops' customer PII). Courier webhook tokens can update any order. DMs can be joined via invite code. Any admin can remove the owner and take ownership.
+  - **P0, other:** Email is exposed via `UserResponse` (friends lists, recommendations, members) and email-substring search. Order prices come from the client. Attachment upload has no type or size check and keeps the user's extension. Client-supplied `image_url`/`file_url` lets a user delete others' files. The default JWT secret is accepted. JWTs cannot be revoked (password reset, kicked members). The token is in the WebSocket query string. CORS always allows localhost. Courier secrets are stored in plaintext.
+  - **P1:** Sync DB calls and ffmpeg run inside `async def` handlers (block the event loop). Pin and disappearing-timer changes need no admin. Archive/mute are JSON lists on the group row. `delivery_status` is per message, not per recipient. Reactions are a JSON blob (lost updates). One notification row per recipient per message. Disappearing messages are never deleted. Blocks are not enforced in chat. Redis SCAN invalidation runs on every message, and cache invalidation is missing on membership changes. In-process WebSocket and rate-limit state means single-worker only. User search sort order is wrong and there is no trigram index. Invite-code join and messaging are not rate-limited. N+1 queries in the message and post formatters.
+  - **P2:** No tests, CI or lint. Very large components (ShopView 5.2k lines, WatchView 4.1k, NewsFeed 3.5k, ChatHome 2.6k). Duplicate routes. Container runs as root, and DB, Redis and Mailpit ports are exposed. Dependencies are not pinned. Status section of this file is stale.
+- **Not completed:** No fixes applied yet. Suggested order: P0 access control and email exposure, then labelling or removing fake features, then shop pricing, uploads and auth hardening, then tests and P1.
+- **Commands:** `npx tsc --noEmit` (frontend): 0 errors. App not run; no test suite exists.
+- **Git:** `main`, clean at start; inspection only.
+
+### 2026-12-06: Page refresh lands on News Feed
+- **Request:** Every time the user refreshes the website it returns to the chat page; change it so a refresh always goes to the News Feed.
+- **Implemented (`frontend/src/App.tsx`):**
+  - Added `initialRoute()`. When `performance.getEntriesByType('navigation')[0].type === 'reload'`, the app starts on the `feed` view and rewrites the URL to `/feed` with `history.replaceState` (no extra history entry).
+  - The default view for `/` or unknown paths changed from `chat` to `feed` in `parseLocation()`.
+  - Direct navigation (new tab, shared `/u/<username>` or `/shop` links) and Back/Forward still honour the URL.
+- **Decision:** Only reloads are forced to the feed, so shared deep links keep working. It is a one-line change to force the feed on every visit if requested.
+- **Commands:** `npx tsc --noEmit`: 0 errors. Not yet verified in a browser.
+- **Git:** `main`; `frontend/src/App.tsx` and `CODEX.md` modified, not committed.
+
+### 2026-12-06: Step 1/4: access-control and email-exposure fixes (P0 #2, #3)
+- **Request:** Work through the analysis in order and notify the user before starting each step. This entry is step 1: access checks and email exposure.
+- **Implemented:**
+  - **Chat (`backend/app/routers/messages.py`):**
+    - `reply_to_id` must belong to the same group (400 otherwise). Before this, replying could leak messages from other groups.
+    - The `new_message` WebSocket broadcast (and forwarded messages) is built for a neutral viewer (id 0), so anonymous senders' real ids are no longer sent to members.
+    - Archive and mute now require active membership.
+  - **Chat client (`frontend/src/chat/ChatHome.tsx`):** The WS handler reconciles optimistic messages by `client_msg_id` and keeps ownership of the user's own anonymous messages.
+  - **Notifications (`backend/app/routers/notifications.py`):** `PATCH /groups/{id}/read` requires membership; non-members could broadcast fake read events.
+  - **Groups and members (`routers/groups.py`, `routers/members.py`, `schemas/group.py`):**
+    - DMs return an empty `invite_code`, and invite-code joins of `direct` groups return 404.
+    - `POST /api/groups` no longer accepts `group_type="direct"`.
+    - The owner cannot be removed (this used to transfer ownership to the remover), only the owner can remove other admins, and DM members cannot be removed.
+  - **Email exposure (`schemas/auth.py`, `routers/auth.py`, `routers/friends.py`, `routers/members.py`, `frontend/src/api/client.ts`):**
+    - Added `PublicUserResponse` (no email), used for recommendations, `/api/friends` and `/api/friends/user/{id}`. `UserResponse` (with email) is now only for the signed-in user.
+    - Removed `email` from member lists and from user-search matching.
+    - The member-removal confirm dialog shows the member's name instead of their email.
+  - **Feed and Watch visibility (new `backend/app/services/visibility.py`, `routers/feed.py`, `routers/watch.py`):**
+    - One rule: authors see everything; others need the post not deleted or archived and `audience` = `public`, or `friends` with an accepted friendship.
+    - Applied to profile posts, saved posts, single post, view, save, snooze, report, react, comments (list and create), and Watch history, later, playlist and Super Thanks. Hidden posts return 404.
+  - **Shop (`routers/shop.py`):**
+    - Order tracking is limited to the buyer or a merchant with items in the order. Unknown codes return 404 instead of fabricated data.
+    - Merchant orders, analytics and status updates match by `product_id` only. Name matching leaked other shops' customer PII.
+    - A courier webhook token can only update orders containing that integration's shop's products.
+  - **Pre-existing bug fixed:** `GET /api/friends` returned 500 on every call (`cache.set(..., ttl=60)` / `cache.get` misuse). It now uses `get_json`/`set_json`.
+- **Correction to the 2026-12-06 analysis:** "Private-community posts appear in the feed" was wrong. In this codebase `privacy_type="private"` means *only admins can post*, and auto-created Watch channels are private but must stay publicly viewable, so this was not changed.
+- **New issue found (not fixed):** `alembic upgrade head` fails on an empty database (`relation "orders" does not exist` in `0021_shop_courier_integrations`). Some tables were never created by a migration, so a fresh deploy cannot migrate. This needs a migration that creates the shop tables.
+- **Not completed (later steps):** Fake features (step 2); order pricing, uploads, JWT secret and token revocation (step 3); a permanent test suite (step 4). Archive/mute are still JSON on the group row (P1). Existing orders whose items have no `product_id` no longer appear for merchants.
+- **Verification:**
+  - Ran a throwaway end-to-end script (FastAPI TestClient plus a real WebSocket) inside `groupchat-backend-1` against a temporary database `groupchat_scratch_test`, with the schema built from the models because migrations fail on an empty DB: **35/35 checks passed**. Script: scratchpad `step1_smoke.py`.
+  - The temporary DB and test deps were removed afterwards.
+  - `python -m py_compile` passed. `npx tsc --noEmit`: 0 errors.
+  - Restarted `groupchat-backend-1`; `/health` OK.
+- **Git:** `main`; changes are not committed.
+
+### 2026-12-06: Step 2/4: remove or label fake features (P0 #1)
+- **Request:** Start step 2. The user did not choose between labelling and removing, so the rule applied was: false security or money claims are removed or corrected; unfinished features are disabled with a "coming soon" label; tracking shows only real data.
+- **Implemented:**
+  - **Encryption claims (`frontend/src/chat/ChatHome.tsx`, `chat/CallModal.tsx`, `chat/crypto.ts`, `api/client.ts`):**
+    - Removed "End-to-end encrypted" from the DM header, the E2EE/safety-number button, and the auto key registration.
+    - The chat intro now says messages are stored on Gather's servers and E2EE is not available yet. The call modal pill says "Preview: calls do not connect yet".
+    - Deleted `chat/SafetyNumberModal.tsx` and the fake helpers in `crypto.ts`: keys derived from user ids, SHA-256 "public key", unused encrypt/decrypt.
+    - Kept the passphrase-encrypted backup, which is real AES-256-GCM with PBKDF2 and a random salt.
+  - **Encryption backend (`backend/app/routers/messages.py`, `schemas/message.py`, `models/message.py`, `routers/e2ee.py`):**
+    - The server always stores and returns `is_e2ee=False`; older rows were mislabelled `True`.
+    - Removed `POST/GET /api/e2ee/keys` and `GET /api/e2ee/safety-number/{id}`, which returned server-computed numbers marked `verified: True`. Call endpoints remain.
+  - **Calls:** Voice and video buttons are disabled ("calls are coming soon"). There is no `RTCPeerConnection`, so calls never connected.
+  - **Sessions and 2FA (`backend/app/routers/settings.py`, `frontend/src/settings/SettingsView.tsx`):**
+    - `GET /api/user/sessions` returns only the requesting device, built from the User-Agent and client IP. It no longer seeds invented "Windows PC / iPhone 15 Pro, Dhaka" sessions.
+    - Terminate and log-out-others return 501 with an honest message: JWTs are not tracked, and a password change does not sign out other devices.
+    - The UI drops the sign-out buttons and the "Dhaka, Bangladesh / 127.0.0.1" fallbacks.
+    - The **2FA card claimed "Enabled" but 2FA does not exist**; it now says "Not available yet" and its button is disabled.
+  - **Finances and payouts (`frontend/src/shop/FinanceModal.tsx` rewritten, `shop/ShopView.tsx`, `routers/shop.py`):**
+    - Removed the invented $1,420.50 balance, bank account, ledger (TXN-90xx), "$1,280 escrow" and "T+2 automatic deposit".
+    - Finances now shows real total sales plus a "Payouts are not available yet" notice. `POST /merchant/payouts` returns 501 instead of "approved ... funds dispatched".
+  - **Promo codes:**
+    - Checkout promo entry now answers "Promo codes are not available yet". The discount was shown client-side but never charged on the saved order.
+    - `POST /coupons/validate` always declines; the hard-coded SAVE20, FREESHIP and WELCOME10 were removed.
+    - The default announcement bar no longer advertises FREESHIP.
+  - **Order tracking (`routers/shop.py`, `shop/CourierTrackingModal.tsx`, `shop/ShopView.tsx`):**
+    - With no courier events, tracking returns a single real "Order placed" checkpoint (order `created_at` and current status), with courier and tracking number "Not assigned yet".
+    - Removed the invented checkpoints, the "Steadfast Courier" default, random `TRK-` numbers, and a **fake rider "Md. Rafiq" with a realistic phone number** plus a "Contact Rider" button that pretended to notify someone.
+  - **Super Thanks (`videos/WatchView.tsx`, `routers/watch.py`):** The button is disabled ("coming soon"). `POST /super-thanks` returns 501 rather than recording tips with no payment behind them.
+- **Not completed / remaining:**
+  - Other shop modals were not audited for simulated data: Staff, Marketing, Subscription, B2C Loyalty, Developer, App Store, Invoice.
+  - Watch analytics was not re-audited.
+  - Old seeded rows in `user_sessions` and `user_e2ee_keys` remain in the DB but are no longer read.
+  - The checkout shipping fee is still client-side only (step 3: server-side pricing).
+  - The disappearing-messages and backup features were left as they are.
+- **Verification:**
+  - Throwaway DB `groupchat_scratch_test` inside `groupchat-backend-1`: new step-2 script **16/16 passed**; the step-1 script was re-run with **35/35 passed** (no regressions).
+  - `npx tsc --noEmit`: 0 errors. `npm run build`: succeeded.
+  - Backend restarted; `/health` OK. Temporary DB and test deps removed.
+- **Git:** `main`; not committed. `frontend/src/chat/SafetyNumberModal.tsx` was deleted.
+
+### 2026-12-06: Step 3/4: shop pricing, uploads, JWT secret, token revocation (P0 #4–6)
+- **Request:** Start step 3.
+- **Implemented:**
+  - **Server-side order pricing (`backend/app/routers/shop.py`, `schemas/shop.py`, `frontend/src/shop/ShopView.tsx`, `api/client.ts`):**
+    - `create_order` ignores client prices, names and images. Every item needs a `product_id`; the price, name and image come from `Product`.
+    - Quantities must be 1–100 (schema) and at most 100 per product after merging duplicate lines. Unknown and out-of-stock products are rejected.
+    - The total is subtotal plus shipping, using the storefront's existing rule (free over $50, otherwise $9.99) in the constants `FREE_SHIPPING_THRESHOLD` and `STANDARD_SHIPPING_FEE`.
+    - Checkout now sends only `{product_id, quantity}`.
+  - **Uploads (`core/media.py`, `routers/messages.py`, `main.py`):**
+    - New `read_upload_limited()` streams uploads and returns 413 past the limit.
+    - Chat attachments are limited to 25MB, with an extension allowlist `ATTACHMENT_EXTENSIONS` (documents, audio, mp4/mov, raster images; no html, svg, js or xml) and a server-chosen lowercase extension. Chat images are limited to 15MB.
+    - New middleware on `/uploads/*`: `X-Content-Type-Options: nosniff` and a sandboxing CSP. Non-media attachments get `Content-Disposition: attachment`; voice, video and images still play inline.
+  - **Client-supplied media URLs:**
+    - `create_message` accepts only server-issued names (`is_issued_upload_url`: `/uploads/messages|attachments/<32 hex>.<ext>`).
+    - `delete_message` removes a file only when no other message references it. This fixes deleting other users' files and the original's file when a forwarded copy is deleted.
+    - `ProfileUpdate.avatar_url` accepts only `preset:<name>` or empty, and switching frees the old uploaded file.
+    - `GroupUpdate` no longer accepts `avatar_url` (use the avatar endpoints), and `disappearing_timer` is bounded to 0–7 days.
+  - **JWT secret (`core/config.py`, `.env.example`, `backend/.env.example`, `README.md`):**
+    - New `ENVIRONMENT` setting (default `development`).
+    - Outside development/dev/local/test, startup fails unless `JWT_SECRET_KEY` is at least 32 characters and not a known placeholder. In development it only logs a warning.
+  - **Token revocation (`models/user.py`, migration `0022_user_token_version`, `core/security.py`, `core/dependencies.py`, `routers/realtime.py`, `routers/messages.py`, `routers/auth.py`, `routers/settings.py`):**
+    - Added `users.token_version`. Tokens carry a `ver` claim, and `user_from_token()` (shared by the REST dependency and both WebSockets) rejects mismatches.
+    - Pre-existing tokens without `ver` count as version 0, so nobody was logged out by the deploy.
+    - A password reset bumps the version.
+    - `POST /api/user/sessions/logout-others` now really revokes all other tokens and returns a fresh token for this device. This replaces the step-2 501.
+    - Settings has a working "Sign out of all other devices" button (`onSessionRenewed` → `App.signedIn`).
+- **Not completed / remaining:**
+  - Already-open WebSockets stay connected after revocation until they reconnect.
+  - A single device cannot be signed out on its own (`DELETE /sessions/{id}` is still 501).
+  - The offline queue stored `blob:` preview URLs as `file_url`; those queued image messages are now rejected (400) instead of saving broken links. The offline image send needs a proper fix.
+  - Product and post `image_url` fields are still free text (not yet constrained).
+  - Video uploads are still read fully into memory and transcoded inside the request (P1 worker).
+  - In S3 mode the upload hardening headers only apply when files are served from local disk; bucket objects need equivalent metadata.
+  - Migrations still cannot build an empty database (`orders` missing before `0021`).
+- **Verification:**
+  - Throwaway DB `groupchat_scratch_test` in `groupchat-backend-1`: new step-3 script **28/28 passed**; step-2 **16/16** (its logout-others check was updated for the new behaviour); step-1 **35/35**.
+  - `npx tsc --noEmit`: 0 errors. `npm run build`: succeeded.
+  - Config check from the host: weak secret plus `ENVIRONMENT=production` fails startup; development starts; a strong secret in production starts.
+  - Backend restarted, which applied migration `0022_user_token_version` to the local DB (`alembic_version` = `0022_user_token_version`); `/health` OK.
+- **Git:** `main`; not committed. New file `backend/migrations/versions/0022_user_token_version.py`.
+
+### 2026-12-06: Step 4/4: test suite, migration fix and P1 items
+
+- **Request:** Step 4 of the agreed order: a permanent test suite covering the fixes, then the P1 items.
+- **Migrations (`0020b_shop_core_tables`, `0021` now revises it):**
+  - The shop tables (`shops`, `products`, `orders`, `order_items`) and `communities.join_rule` / `posts.source` were never created by any migration, so an empty database failed at `0021`.
+  - The new revision creates them only when missing. Existing databases already record `0022`, so nothing runs on them; `downgrade` is a no-op so real data is never dropped.
+  - Remaining harmless differences against the models: index naming on `post_interactions`/`messages` and the `courier_integrations.webhook_token` unique constraint.
+- **Test suite (`backend/tests/`, `pyproject.toml` `[test]` extra and pytest config, `README.md` "Running the tests"):**
+  - 69 tests across chat, privacy/feed, shop, uploads, auth/honesty and platform. They replace the three throwaway step scripts.
+  - Uses a database whose name must end in `_test` (refuses anything else), built with `alembic upgrade head`; tables are truncated and rate limits reset before every test.
+  - `REDIS_URL=""`, `DISABLE_BACKGROUND_JOBS=1` and a temporary `UPLOAD_ROOT` keep runs away from development data.
+- **P1 fixes:**
+  - **Blocking async handlers:** endpoints that did synchronous DB work inside `async def` now run as plain `def` in the threadpool (messages, e2ee calls, notifications, all upload endpoints). Broadcasts from them use the new `manager.broadcast_threadsafe`. Uploads use `read_upload_limited_sync`, so every upload is size-capped. WebSocket DB work (`messages.py` group socket, `realtime.py` user socket) runs via `asyncio.to_thread`.
+  - **WebSocket acks:** malformed `ack` frames (non-integer id, unknown status) are ignored.
+  - **Admin rules:** pin, unpin and the disappearing timer need admin in groups/channels; in direct chats both people may (`chat_settings_membership`). The timer query is capped at 7 days.
+  - **Forwarding:** targets are checked up front (non-member chats are skipped and reported in `skipped_group_ids`), everything is committed, then broadcast. Previously it broadcast before commit and swallowed errors.
+  - **Removed members:** their open group sockets are closed immediately (`close_user_in_group_threadsafe`).
+  - **Blocks:** a block in either direction prevents opening a DM and sending in an existing one (`is_blocked_between`).
+  - **Search:** exact username matches now rank first (the boolean sort put them last); `%` and `_` are matched literally.
+  - **Rate limits (per user):** invite-code joins 20/min, messages 30/10 s, uploads 30/min, friend requests 30/min.
+  - **Disappearing messages:** a background job (`services/maintenance.py`, started from the app lifespan) deletes expired messages every minute and frees files nothing else references.
+  - **Cache:** Redis uses only `REDIS_URL` (empty disables it) and retries at most every 30 s after a failure instead of paying a timeout on every request. Message lists and feed now invalidate with a generation counter (one `INCR`) instead of `SCAN`-based pattern deletes on every send/reaction. Group lists are invalidated on join, approve, leave, remove, archive and mute.
+  - **Uploads folder:** one `UPLOAD_ROOT` in `core/storage.py`, overridable by env.
+- **Not completed / remaining:**
+  - Per-recipient read receipts and a reactions table (schema changes; the current single `delivery_status` and JSON reactions remain).
+  - Notification table growth (no retention policy yet), N+1 queries in message/feed serialisation, a trigram index for search.
+  - Multi-worker pub/sub: WebSocket broadcast is still in-process, so the backend must run as a single worker.
+  - Already-open user sockets after token revocation, offline-queue `blob:` URLs, free-text product/post `image_url`, in-request video transcoding, S3 object headers (carried over from step 3).
+- **Verification:**
+  - `python -m pytest` in `groupchat-backend-1`: **69 passed**.
+  - `npx tsc --noEmit`: 0 errors. Backend restarted; `/health` OK; local DB stays at `0022_user_token_version`.
+  - Removed the throwaway `groupchat_scratch_test` database and temp script. The suite's own `groupchat_test` database is kept for reuse.
+- **Git:** `main`; not committed. New files: `backend/migrations/versions/0020b_shop_core_tables.py`, `backend/app/services/maintenance.py`, `backend/tests/`.
+
+### 2026-12-06: Commit steps 1–4
+
+- **Request:** The user approved committing the work from the analysis, the refresh change and steps 1–4.
+- **Done:** One commit on `main` (the user's existing branch; no branch switch) with all project changes from this work.
+- **Not completed / remaining:** Left out the stray, empty root `package-lock.json` (unrelated, not created on purpose). Not pushed.
+- **Verification:** `git status` after the commit shows only that file as untracked.

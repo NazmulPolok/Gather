@@ -7,7 +7,10 @@ from collections import defaultdict, deque
 from threading import Lock
 import time
 
-from fastapi import HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, status
+
+from app.core.dependencies import get_current_user
+from app.models.user import User
 
 
 class RateLimiter:
@@ -19,7 +22,13 @@ class RateLimiter:
         self._lock = Lock()
 
     def __call__(self, request: Request) -> None:
-        key = request.client.host if request.client else "unknown"
+        self.hit(request.client.host if request.client else "unknown")
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+    def hit(self, key: str) -> None:
         now = time.monotonic()
         with self._lock:
             hits = self._hits[key]
@@ -38,3 +47,18 @@ class RateLimiter:
 login_limit = RateLimiter(max_requests=10, window_seconds=60, name="login")
 signup_limit = RateLimiter(max_requests=5, window_seconds=300, name="signup")
 otp_limit = RateLimiter(max_requests=5, window_seconds=300, name="otp")
+
+
+class UserRateLimiter(RateLimiter):
+    """Same sliding window, keyed by the signed-in user instead of the IP (shared NATs, mobile)."""
+
+    def __call__(self, user: User = Depends(get_current_user)) -> None:  # type: ignore[override]
+        self.hit(f"user:{user.id}")
+
+
+join_limit = UserRateLimiter(max_requests=20, window_seconds=60, name="join")  # invite codes are guessable by brute force
+message_limit = UserRateLimiter(max_requests=30, window_seconds=10, name="message")
+upload_limit = UserRateLimiter(max_requests=30, window_seconds=60, name="upload")
+friend_request_limit = UserRateLimiter(max_requests=30, window_seconds=60, name="friend_request")
+
+ALL_LIMITERS = (login_limit, signup_limit, otp_limit, join_limit, message_limit, upload_limit, friend_request_limit)

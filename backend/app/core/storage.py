@@ -6,6 +6,7 @@ storage never needs a data migration of URLs. In S3 mode the API redirects
 """
 from functools import lru_cache
 import logging
+import os
 import mimetypes
 from pathlib import Path
 
@@ -13,7 +14,8 @@ from app.core.config import settings
 
 logger = logging.getLogger("app.storage")
 
-UPLOAD_ROOT = Path(__file__).resolve().parent.parent.parent / "uploads"
+# One place for the uploads folder. UPLOAD_ROOT can override it (the test suite uses a temp dir).
+UPLOAD_ROOT = Path(os.environ.get("UPLOAD_ROOT") or Path(__file__).resolve().parent.parent.parent / "uploads")
 
 
 @lru_cache(maxsize=1)

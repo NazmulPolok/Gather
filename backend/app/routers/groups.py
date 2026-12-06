@@ -1,24 +1,24 @@
 import json
-from pathlib import Path
 import secrets
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.cache import cache, make_key, invalidate_groups_cache
-from app.core.storage import save_upload
+from app.core.storage import UPLOAD_ROOT, save_upload
 from app.core.dependencies import get_current_user
-from app.core.media import safe_delete_upload_file, validate_image_file
+from app.core.media import MAX_IMAGE_SIZE, read_upload_limited_sync, safe_delete_upload_file, validate_image_file
 from app.db.session import get_db
 from app.models.group import Group
 from app.models.membership import Membership
 from app.models.user import User
 from app.schemas.group import GroupCreate, GroupResponse, GroupUpdate, DirectPeerResponse
 from app.services.permissions import active_membership, admin_membership
+from app.services.visibility import is_blocked_between
 
 router = APIRouter()
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
+UPLOAD_DIR = UPLOAD_ROOT
 GROUPS_DIR = UPLOAD_DIR / "groups"
 GROUPS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -60,7 +60,8 @@ def serialize_group(group: Group, current_user_id: int) -> GroupResponse:
     return GroupResponse(
         id=group.id,
         name=display_name,
-        invite_code=group.invite_code,
+        # Direct chats are private 1-to-1 threads: never hand out a code that would let others join.
+        invite_code="" if group.group_type == "direct" else group.invite_code,
         owner_id=group.owner_id,
         join_policy=group.join_policy,
         avatar_url=display_avatar,
@@ -85,6 +86,8 @@ def get_or_create_direct_chat(
     peer = db.get(User, peer_id)
     if peer is None:
         raise HTTPException(status_code=404, detail="User not found")
+    if is_blocked_between(db, user.id, peer.id):
+        raise HTTPException(status_code=403, detail="You can't message this person.")
 
     # Find existing direct group where both are active members
     sub_user = select(Membership.group_id).where(Membership.user_id == user.id, Membership.status == "active")
@@ -207,7 +210,7 @@ def update_group(
 
 
 @router.post("/{group_id}/avatar", response_model=GroupResponse)
-async def upload_group_avatar(
+def upload_group_avatar(
     group_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -218,7 +221,7 @@ async def upload_group_avatar(
     if group is None:
         raise HTTPException(status_code=404, detail="Group not found")
 
-    contents = await file.read()
+    contents = read_upload_limited_sync(file, MAX_IMAGE_SIZE)
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"{secrets.token_hex(16)}{ext}"
     dest = GROUPS_DIR / filename

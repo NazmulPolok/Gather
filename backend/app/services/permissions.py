@@ -25,3 +25,15 @@ def admin_membership(db: Session, group_id: int, user_id: int) -> Membership:
     if membership.role != "admin" and (group is None or group.owner_id != user_id):
         raise HTTPException(status_code=403, detail="Group admin required")
     return membership
+
+
+def chat_settings_membership(db: Session, group_id: int, user_id: int) -> Membership:
+    """Who may change shared chat state (pins, disappearing timer).
+
+    In a 1-to-1 direct chat both people may; in groups, channels and communities only admins.
+    """
+    from app.models.group import Group
+    group = db.get(Group, group_id)
+    if group is not None and group.group_type == "direct":
+        return active_membership(db, group_id, user_id)
+    return admin_membership(db, group_id, user_id)

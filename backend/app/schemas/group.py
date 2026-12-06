@@ -5,7 +5,8 @@ from pydantic import BaseModel, Field, field_validator
 class GroupCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     join_policy: Literal["open", "approval"] = "open"
-    group_type: Literal["group", "direct", "channel", "community"] = "group"
+    # Direct chats are only created through POST /api/groups/direct/{peer_id}.
+    group_type: Literal["group", "channel", "community"] = "group"
 
     @field_validator("name")
     @classmethod
@@ -19,8 +20,9 @@ class GroupCreate(BaseModel):
 class GroupUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     join_policy: Literal["open", "approval"] | None = None
-    avatar_url: str | None = None
-    disappearing_timer: int | None = None
+    # avatar_url is not editable here: use POST/DELETE /api/groups/{id}/avatar, so a group avatar can
+    # never point at someone else's upload.
+    disappearing_timer: int | None = Field(default=None, ge=0, le=7 * 24 * 3600)
 
     @field_validator("name")
     @classmethod

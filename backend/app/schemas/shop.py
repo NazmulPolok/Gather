@@ -101,9 +101,10 @@ class ProductResponse(BaseModel):
 
 class OrderItemInput(BaseModel):
     product_id: int | None = None
-    product_name: str
-    price: float
-    quantity: int = 1
+    quantity: int = Field(default=1, ge=1, le=100)
+    # Ignored by the server (prices and names are read from the product); kept for older clients.
+    product_name: str | None = None
+    price: float | None = None
     image_url: str | None = None
 
 

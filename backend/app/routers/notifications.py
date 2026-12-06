@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, aliased
 
+from app.core.cache import invalidate_groups_cache
 from app.core.dependencies import get_current_user
 from app.db.session import get_db
 from app.models.group import Group
@@ -12,7 +13,7 @@ from app.models.notification import Notification
 from app.models.user import User
 from app.schemas.notification import JoinRequestResponse, NotificationFeed, NotificationItem
 from app.models.membership import Membership
-from app.services.permissions import admin_membership
+from app.services.permissions import active_membership, admin_membership
 
 router = APIRouter()
 
@@ -145,6 +146,7 @@ def respond_to_join_request(
         .values(resolution=resolution, read_at=datetime.now(timezone.utc))
     )
     db.commit()
+    invalidate_groups_cache(notification.actor_id)
     return {"status": resolution}
 
 
@@ -163,11 +165,12 @@ def mark_all_read(
 
 
 @router.patch("/groups/{group_id}/read")
-async def mark_group_messages_read(
+def mark_group_messages_read(
     group_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict[str, str]:
+    active_membership(db, group_id, user.id)
     now = datetime.now(timezone.utc)
     db.execute(
         update(Notification)
@@ -189,7 +192,7 @@ async def mark_group_messages_read(
         display_name = (membership.nickname if membership and membership.nickname else None) or (
             " ".join(p for p in (user.first_name, user.last_name) if p).strip() or user.username
         )
-        await manager.broadcast_to_group(
+        manager.broadcast_threadsafe(
             group_id,
             {
                 "type": "messages_read",

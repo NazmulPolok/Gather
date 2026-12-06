@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from typing import Any
 
 import redis
@@ -13,46 +14,68 @@ class RedisCacheManager:
     failover fallbacks, and non-blocking failure recovery.
     """
 
+    # After a failed connection attempt, wait this long before trying again. Without it every
+    # request paid a connection timeout while Redis was down.
+    RETRY_AFTER_SECONDS = 30.0
+
     def __init__(self):
         self._client: redis.Redis | None = None
         self._connected: bool = False
         self._has_warned: bool = False
+        self._next_attempt_at: float = 0.0
 
     def _get_client(self) -> redis.Redis | None:
         if self._client is not None and self._connected:
             return self._client
-
-        candidates = [
-            settings.redis_url,
-            "redis://groupchat-redis-1:6379/0",
-            "redis://127.0.0.1:6379/0",
-            "redis://localhost:6379/0",
-        ]
-
-        # Deduplicate while preserving order
-        unique_urls = list(dict.fromkeys(candidates))
-
-        for url in unique_urls:
-            try:
-                client = redis.Redis.from_url(
-                    url,
-                    decode_responses=True,
-                    socket_timeout=2.0,
-                    socket_connect_timeout=2.0,
-                    retry_on_timeout=True,
-                )
-                if client.ping():
-                    self._client = client
-                    self._connected = True
-                    logger.info("Connected to Redis cache at %s", url)
-                    return self._client
-            except Exception:
-                continue
-
+        # An empty REDIS_URL disables caching entirely (used by the test suite).
+        if not settings.redis_url or time.monotonic() < self._next_attempt_at:
+            return None
+        try:
+            client = redis.Redis.from_url(
+                settings.redis_url,
+                decode_responses=True,
+                socket_timeout=2.0,
+                socket_connect_timeout=2.0,
+                retry_on_timeout=True,
+            )
+            if client.ping():
+                self._client = client
+                self._connected = True
+                self._has_warned = False
+                logger.info("Connected to Redis cache")
+                return self._client
+        except Exception:
+            pass
+        self._next_attempt_at = time.monotonic() + self.RETRY_AFTER_SECONDS
         if not self._has_warned:
-            logger.warning("Redis is currently unavailable. Operating in bypass/graceful-fallback mode.")
+            logger.warning("Redis is unavailable; caching is bypassed and retried every %ss.", self.RETRY_AFTER_SECONDS)
             self._has_warned = True
         return None
+
+    def _mark_failed(self) -> None:
+        self._connected = False
+        self._next_attempt_at = time.monotonic() + self.RETRY_AFTER_SECONDS
+
+    def generation(self, name: str) -> int:
+        """Current generation of a cache namespace; put it in keys so ``bump`` invalidates them all."""
+        client = self._get_client()
+        if not client:
+            return 0
+        try:
+            return int(client.get(f"gather:gen:{name}") or 0)
+        except Exception:
+            self._mark_failed()
+            return 0
+
+    def bump(self, name: str) -> None:
+        """O(1) invalidation of every key built with ``generation(name)`` (old keys expire by TTL)."""
+        client = self._get_client()
+        if not client:
+            return
+        try:
+            client.incr(f"gather:gen:{name}")
+        except Exception:
+            self._mark_failed()
 
     @property
     def is_available(self) -> bool:
@@ -72,6 +95,7 @@ class RedisCacheManager:
         try:
             return client.get(key)
         except Exception as e:
+            self._mark_failed()
             logger.debug("Redis GET error on key '%s': %s", key, e)
             return None
 
@@ -82,6 +106,7 @@ class RedisCacheManager:
         try:
             return bool(client.set(key, value, ex=ex))
         except Exception as e:
+            self._mark_failed()
             logger.debug("Redis SET error on key '%s': %s", key, e)
             return False
 
@@ -109,6 +134,7 @@ class RedisCacheManager:
         try:
             return bool(client.delete(key))
         except Exception as e:
+            self._mark_failed()
             logger.debug("Redis DELETE error on key '%s': %s", key, e)
             return False
 
@@ -133,6 +159,7 @@ class RedisCacheManager:
                 count += len(keys_to_del)
             return count
         except Exception as e:
+            self._mark_failed()
             logger.debug("Redis delete_pattern error on pattern '%s': %s", pattern, e)
             return 0
 
@@ -170,20 +197,13 @@ def make_key(namespace: str, *parts: Any) -> str:
 
 
 def invalidate_group_messages(group_id: int):
-    """Invalidate cached message lists and metadata for a group."""
-    cache.delete_pattern(make_key("messages", group_id, "*"))
-    cache.delete_pattern(make_key("messages_v2", group_id, "*"))
-    cache.delete_pattern(f"gather:messages*:{group_id}:*")
-    cache.delete_pattern(make_key("group_status", group_id, "*"))
+    """Invalidate cached message lists for a group (one INCR; previously several full SCANs per message)."""
+    cache.bump(f"messages:{group_id}")
 
 
 def invalidate_feed(post_id: int | None = None, community_slug: str | None = None):
-    """Invalidate feed listings, post details, and communities."""
-    cache.delete_pattern("gather:feed:*")
-    if post_id:
-        cache.delete(make_key("post", post_id))
-    if community_slug:
-        cache.delete_pattern(make_key("community", community_slug, "*"))
+    """Invalidate cached feed listings (one INCR instead of a SCAN over every feed key)."""
+    cache.bump("feed")
 
 
 def invalidate_user_cache(user_id: int):

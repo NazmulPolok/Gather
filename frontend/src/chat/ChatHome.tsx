@@ -13,7 +13,6 @@ import {
 import { GroupAvatar } from '../components/GroupAvatar'
 import { UserAvatar } from '../components/UserAvatar'
 import { CallModal } from './CallModal'
-import { SafetyNumberModal } from './SafetyNumberModal'
 import { ChatBackupModal } from './ChatBackupModal'
 import { VoiceRecorder } from './VoiceRecorder'
 import { ForwardModal } from './ForwardModal'
@@ -21,8 +20,7 @@ import { DisappearingSettingsModal } from './DisappearingSettingsModal'
 import { DirectChatStarterModal } from './DirectChatStarterModal'
 import { StoreCatalogShareModal } from './StoreCatalogShareModal'
 import { OfflineQueueManager } from './offlineQueue'
-import { getOrCreateDeviceKeys } from './crypto'
-import { ChatIcon, StarIcon, BellIcon, BellOffIcon, TimerIcon, AnonAvatarIcon, CameraIcon, PencilIcon, LockIcon, BackupIcon, FolderIcon, UsersIcon, PinIcon, PaperclipIcon, DocumentIcon, MapPinIcon, ShoppingBagIcon, MicIcon, SmileIcon, SendIcon, TrashIcon, CloseIcon, CheckIcon, SwitchIcon } from './icons'
+import { ChatIcon, StarIcon, BellIcon, BellOffIcon, TimerIcon, AnonAvatarIcon, CameraIcon, PencilIcon, BackupIcon, FolderIcon, UsersIcon, PinIcon, PaperclipIcon, DocumentIcon, MapPinIcon, ShoppingBagIcon, MicIcon, SmileIcon, SendIcon, TrashIcon, CloseIcon, CheckIcon, SwitchIcon } from './icons'
 import { formatChatDateDivider, getMessageDateKey } from './format'
 import { MessageBubble } from './MessageBubble'
 import { MemberPanel } from './MemberPanel'
@@ -183,7 +181,6 @@ export function ChatHome({
 
   // Modals & Active actions
   const [activeCall, setActiveCall] = useState<{ callType: 'audio' | 'video'; peerUser?: any; isIncoming?: boolean; callId?: string } | null>(null)
-  const [showSafetyModal, setShowSafetyModal] = useState(false)
   const [showBackupModal, setShowBackupModal] = useState(false)
   const [showDisappearingModal, setShowDisappearingModal] = useState(false)
   const [showDirectStarterModal, setShowDirectStarterModal] = useState(false)
@@ -196,22 +193,6 @@ export function ChatHome({
   // Offline queue manager
   const offlineQueueRef = useRef<OfflineQueueManager>(new OfflineQueueManager(user.id))
   const [isOffline, setIsOffline] = useState(!navigator.onLine)
-
-  // Auto-init E2EE device keys
-  useEffect(() => {
-    async function initE2EE() {
-      try {
-        const keys = await getOrCreateDeviceKeys(user.id)
-        await api.registerE2EEKeys(token, {
-          device_id: keys.deviceId,
-          identity_key: keys.publicKeyHex,
-        }).catch(() => undefined)
-      } catch (err) {
-        console.warn('E2EE key init notice:', err)
-      }
-    }
-    void initE2EE()
-  }, [user.id, token])
 
   // Sync offline queue on network reconnect
   useEffect(() => {
@@ -690,8 +671,17 @@ export function ChatHome({
           } else if (data.type === 'new_message') {
             const newMsg = data.message as Message
             setMessages(current => {
+              // Broadcasts hide anonymous senders (sender_id 0), so keep ownership of a message we already hold.
+              const keepOwner = (existing: Message): Message =>
+                existing.sender_id === user.id && newMsg.sender_id === 0 ? { ...newMsg, sender_id: user.id } : newMsg
               if (current.some(m => m.id === newMsg.id)) {
-                return current.map(m => (m.id === newMsg.id ? newMsg : m))
+                return current.map(m => (m.id === newMsg.id ? keepOwner(m) : m))
+              }
+              if (newMsg.client_msg_id) {
+                const pendingIdx = current.findIndex(m => m.id < 0 && m.client_msg_id === newMsg.client_msg_id)
+                if (pendingIdx !== -1) {
+                  return current.map((m, idx) => (idx === pendingIdx ? keepOwner(m) : m))
+                }
               }
               if (newMsg.sender_id === user.id) {
                 const pendingIdx = current.findIndex(
@@ -1154,11 +1144,12 @@ export function ChatHome({
   }
 
   async function removeMember(member: Member) {
-    if (!activeGroup || !window.confirm(`Remove ${member.email} from this group?`)) return
+    const memberName = member.nickname || [member.first_name, member.last_name].filter(Boolean).join(' ') || `@${member.username}`
+    if (!activeGroup || !window.confirm(`Remove ${memberName} from this group?`)) return
     try {
       await api.removeMember(token, activeGroup.id, member.user_id)
       setMembers(current => current.filter(item => item.user_id !== member.user_id))
-      setNotice(`${member.email} was removed from the group.`)
+      setNotice(`${memberName} was removed from the group.`)
       setError('')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not remove member')
@@ -1892,7 +1883,7 @@ export function ChatHome({
                     {peerMember && onlineUserIds.has(peerMember.user_id) ? (
                       <strong className="online-active-label">Active now · </strong>
                     ) : null}
-                    <span>Direct Message · End-to-end encrypted</span>
+                    <span>Direct Message</span>
                   </p>
                 ) : (
                   <p>
@@ -1918,18 +1909,14 @@ export function ChatHome({
               {/* Action Buttons: Audio Call, Video Call, E2EE Lock, Backup, Disappearing, Members */}
               <div className="chat-header-actions">
                 {/* Voice Call */}
+                {/* Calling is not built yet (no WebRTC peer connection), so the button is disabled rather than faked. */}
                 <button
                   type="button"
                   className="outline-button"
-                  onClick={() =>
-                    setActiveCall({
-                      callType: 'audio',
-                      peerUser: peerMember
-                        ? { id: peerMember.user_id, name: peerMember.first_name, avatar_url: peerMember.avatar_url }
-                        : { id: 0, name: activeGroup.name },
-                    })
-                  }
-                  title="Start Voice Call"
+                  disabled
+                  aria-disabled="true"
+                  style={{ opacity: 0.45, cursor: 'not-allowed' }}
+                  title="Voice calls are coming soon"
                 >
                   <svg className="w-4 h-4 text-emerald-600" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M6.62 10.79a15.053 15.053 0 006.59 6.59l2.2-2.2a1 1 0 011.02-.24c1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.24 1.02l-2.21 2.2z" />
@@ -1937,33 +1924,18 @@ export function ChatHome({
                 </button>
 
                 {/* Video Call */}
+                {/* Calling is not built yet (no WebRTC peer connection), so the button is disabled rather than faked. */}
                 <button
                   type="button"
                   className="outline-button"
-                  onClick={() =>
-                    setActiveCall({
-                      callType: 'video',
-                      peerUser: peerMember
-                        ? { id: peerMember.user_id, name: peerMember.first_name, avatar_url: peerMember.avatar_url }
-                        : { id: 0, name: activeGroup.name },
-                    })
-                  }
-                  title="Start Video Call"
+                  disabled
+                  aria-disabled="true"
+                  style={{ opacity: 0.45, cursor: 'not-allowed' }}
+                  title="Video calls are coming soon"
                 >
                   <svg className="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M17 10.5V7a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h12a1 1 0 001-1v-3.5l4 4v-11l-4 4z" />
                   </svg>
-                </button>
-
-                {/* E2EE Safety Number Button */}
-                <button
-                  type="button"
-                  className="outline-button"
-                  onClick={() => setShowSafetyModal(true)}
-                  title="End-to-End Encrypted. Click to verify 60-digit safety number."
-                >
-                  <LockIcon className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="hidden sm:inline text-xs font-semibold text-emerald-600">E2EE</span>
                 </button>
 
                 {/* Disappearing Timer */}
@@ -2088,12 +2060,12 @@ export function ChatHome({
                 <>
                   <div className="conversation-intro">
                     <div className="intro-mark">
-                      <LockIcon className="w-8 h-8 text-emerald-500 inline-block" />
+                      <ChatIcon className="w-8 h-8 text-blue-500 inline-block" />
                     </div>
                     <h2>You’re in {activeGroup.name}</h2>
                     <p>
-                      Messages and calls are end-to-end encrypted. No one outside of this chat, not even
-                      Gather, can read or listen to them.
+                      Messages are stored on Gather’s servers and visible to members of this chat.
+                      End-to-end encryption is not available yet.
                     </p>
                   </div>
 
@@ -2483,19 +2455,6 @@ export function ChatHome({
         />
       )}
 
-      {/* 2. 60-digit E2EE Safety Number Modal */}
-      {showSafetyModal && activeGroup && (
-        <SafetyNumberModal
-          token={token}
-          currentUserId={user.id}
-          peerUser={
-            peerMember
-              ? { id: peerMember.user_id, name: peerMember.first_name, username: peerMember.username, avatar_url: peerMember.avatar_url }
-              : { id: activeGroup.id, name: activeGroup.name }
-          }
-          onClose={() => setShowSafetyModal(false)}
-        />
-      )}
 
       {/* 3. Encrypted Chat Backup & Restore Modal */}
       {showBackupModal && (

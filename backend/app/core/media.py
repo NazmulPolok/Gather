@@ -1,8 +1,9 @@
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 
 from app.core.storage import delete_remote
 
@@ -24,6 +25,58 @@ ALLOWED_VIDEO_TYPES = {
 
 MAX_IMAGE_SIZE = 15 * 1024 * 1024   # 15MB
 MAX_VIDEO_SIZE = 250 * 1024 * 1024  # 250MB
+MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024  # 25MB
+
+# Chat attachments: an allowlist of extension -> kind. Anything that a browser could execute when
+# opened from the API origin (html, svg, xml, js, ...) is deliberately absent.
+ATTACHMENT_EXTENSIONS: dict[str, str] = {
+    **{ext: "document" for ext in (
+        ".pdf", ".txt", ".csv", ".rtf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+        ".odt", ".ods", ".odp", ".zip",
+    )},
+    **{ext: "voice" for ext in (".mp3", ".wav", ".ogg", ".oga", ".m4a", ".aac", ".webm")},
+    **{ext: "video" for ext in (".mp4", ".mov")},
+    **{ext: "image" for ext in (".jpg", ".jpeg", ".png", ".gif", ".webp")},
+}
+
+# Server-issued upload names are 32 hex chars plus an extension (see the upload endpoints).
+_ISSUED_NAME = r"[0-9a-f]{32}\.[a-z0-9]{2,5}"
+
+
+async def read_upload_limited(upload: UploadFile, max_bytes: int) -> bytes:
+    """Read an upload without ever holding more than ``max_bytes`` (+1 chunk) in memory."""
+    chunks: list[bytes] = []
+    size = 0
+    while chunk := await upload.read(1024 * 1024):
+        size += len(chunk)
+        if size > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File is too large. Maximum size is {max_bytes // (1024 * 1024)}MB.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def read_upload_limited_sync(upload: UploadFile, max_bytes: int) -> bytes:
+    """Sync twin of ``read_upload_limited`` for plain ``def`` endpoints (which run in the threadpool)."""
+    chunks: list[bytes] = []
+    size = 0
+    upload.file.seek(0)
+    while chunk := upload.file.read(1024 * 1024):
+        size += len(chunk)
+        if size > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File is too large. Maximum size is {max_bytes // (1024 * 1024)}MB.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def is_issued_upload_url(url: str | None, folder: str) -> bool:
+    """True if ``url`` is exactly a file name this server hands out under ``/uploads/<folder>/``."""
+    return bool(url) and re.fullmatch(rf"/uploads/{re.escape(folder)}/{_ISSUED_NAME}", url) is not None
 
 
 

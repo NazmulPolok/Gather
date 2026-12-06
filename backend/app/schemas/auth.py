@@ -78,10 +78,30 @@ class ForgotPasswordVerifyOTP(BaseModel):
 
 class ProfileUpdate(BaseModel):
     nickname: str | None = Field(default=None, max_length=64)
-    avatar_url: str | None = Field(default=None, max_length=512)
+    # Only preset avatars ("preset:<name>") or clearing it. Uploaded avatars go through POST /avatar,
+    # so users cannot point their avatar at another user's file (which a later upload would delete).
+    avatar_url: str | None = Field(default=None, max_length=64, pattern=r"^(preset:[a-z0-9_-]{1,40})?$")
+
+
+class PublicUserResponse(BaseModel):
+    """Another user as seen by the current user. Never includes private fields such as email."""
+
+    id: int
+    first_name: str
+    last_name: str
+    username: str
+    avatar_url: str | None = None
+    nickname: str | None = None
+    created_at: datetime | None = None
+    last_seen_at: datetime | None = None
+    mutual_friends_count: int = 0
+    mutual_friends_sample: list[str] = []
+    model_config = {"from_attributes": True}
 
 
 class UserResponse(BaseModel):
+    """The signed-in user's own account, including private fields."""
+
     id: int
     email: EmailStr
     first_name: str

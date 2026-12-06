@@ -1,15 +1,19 @@
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import secrets
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.cache import cache, make_key, invalidate_feed
-from app.core.storage import publish_upload, save_upload
+from app.core.storage import UPLOAD_ROOT, publish_upload, save_upload
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import upload_limit
+from app.services.visibility import get_visible_post_or_404, visible_posts_clause
 from app.core.media import (
+    MAX_IMAGE_SIZE,
+    MAX_VIDEO_SIZE,
     optimize_video_to_1080p,
+    read_upload_limited_sync,
     safe_delete_upload_file,
     validate_image_file,
     validate_video_file,
@@ -34,7 +38,7 @@ from app.schemas.feed import (
 
 router = APIRouter()
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
+UPLOAD_DIR = UPLOAD_ROOT
 POSTS_DIR = UPLOAD_DIR / "posts"
 POSTS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -528,7 +532,7 @@ def leave_community(
 
 
 @router.post("/feed/communities/{slug}/avatar", response_model=CommunitySummary)
-async def upload_community_avatar(
+def upload_community_avatar(
     slug: str,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -547,7 +551,7 @@ async def upload_community_avatar(
     if not (is_creator or role == "admin"):
         raise HTTPException(status_code=403, detail="Only page admins can update the page avatar")
 
-    contents = await file.read()
+    contents = read_upload_limited_sync(file, MAX_IMAGE_SIZE)
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"page_av_{secrets.token_hex(12)}{ext}"
     dest = POSTS_DIR / filename
@@ -561,7 +565,7 @@ async def upload_community_avatar(
 
 
 @router.post("/feed/communities/{slug}/banner", response_model=CommunitySummary)
-async def upload_community_banner(
+def upload_community_banner(
     slug: str,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -580,7 +584,7 @@ async def upload_community_banner(
     if not (is_creator or role == "admin"):
         raise HTTPException(status_code=403, detail="Only page admins can update the page cover banner")
 
-    contents = await file.read()
+    contents = read_upload_limited_sync(file, MAX_IMAGE_SIZE)
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"page_cov_{secrets.token_hex(12)}{ext}"
     dest = POSTS_DIR / filename
@@ -635,13 +639,13 @@ def delete_community(
 # Feed & Post Endpoints
 # ==========================================
 
-@router.post("/feed/upload-media")
-@router.post("/feed/upload-image")
-async def upload_post_media(
+@router.post("/feed/upload-media", dependencies=[Depends(upload_limit)])
+@router.post("/feed/upload-image", dependencies=[Depends(upload_limit)])
+def upload_post_media(
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
 ) -> dict[str, str]:
-    contents = await file.read()
+    contents = read_upload_limited_sync(file, MAX_VIDEO_SIZE)
     ct = (file.content_type or "").lower().split(";")[0].strip()
     
     # Check if video
@@ -689,7 +693,7 @@ def get_news_feed(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[PostResponse]:
-    cache_key = make_key("feed", feed_type, community_slug or "all", author_username or "all", source or "all", sort, limit, offset, user.id)
+    cache_key = make_key("feed", cache.generation("feed"), feed_type, community_slug or "all", author_username or "all", source or "all", sort, limit, offset, user.id)
     cached = cache.get_json(cache_key)
     if cached is not None:
         try:
@@ -785,7 +789,7 @@ def get_user_posts(
     query = (
         select(Post)
         .join(Community)
-        .where(Post.author_id == target_author.id)
+        .where(Post.author_id == target_author.id, visible_posts_clause(user.id))
         .order_by(Post.created_at.desc())
         .limit(limit)
     )
@@ -883,12 +887,10 @@ def increment_post_view(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict[str, int]:
-    post = db.scalar(select(Post).where(Post.id == post_id))
-    if post:
-        post.views_count = (post.views_count or 0) + 1
-        db.commit()
-        return {"views_count": post.views_count}
-    return {"views_count": 0}
+    post = get_visible_post_or_404(db, post_id, user.id)
+    post.views_count = (post.views_count or 0) + 1
+    db.commit()
+    return {"views_count": post.views_count}
 
 
 @router.get("/feed/posts/{post_id}", response_model=PostResponse)
@@ -897,9 +899,7 @@ def get_post(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> PostResponse:
-    post = db.scalar(select(Post).where(Post.id == post_id))
-    if not post:
-        raise HTTPException(status_code=404, detail="Post not found")
+    post = get_visible_post_or_404(db, post_id, user.id)
     return _build_post_response(post, user.id, db)
 
 
@@ -1052,9 +1052,7 @@ def save_post(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    post = db.scalar(select(Post).where(Post.id == post_id))
-    if not post:
-        raise HTTPException(status_code=404, detail="Post not found")
+    post = get_visible_post_or_404(db, post_id, user.id)
 
     saved = db.scalar(select(SavedPost).where(SavedPost.user_id == user.id, SavedPost.post_id == post_id))
     if not saved:
@@ -1088,7 +1086,7 @@ def get_saved_posts(
     query = (
         select(Post)
         .join(SavedPost, Post.id == SavedPost.post_id)
-        .where(SavedPost.user_id == user.id, Post.is_deleted.is_(False))
+        .where(SavedPost.user_id == user.id, Post.is_deleted.is_(False), visible_posts_clause(user.id))
     )
     if collection:
         query = query.where(SavedPost.collection_name == collection)
@@ -1129,9 +1127,7 @@ def snooze_author(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    post = db.scalar(select(Post).where(Post.id == post_id))
-    if not post:
-        raise HTTPException(status_code=404, detail="Post not found")
+    post = get_visible_post_or_404(db, post_id, user.id)
 
     expires = datetime.now(timezone.utc) + timedelta(days=days)
     interaction = db.scalar(
@@ -1163,9 +1159,7 @@ def report_post(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    post = db.scalar(select(Post).where(Post.id == post_id))
-    if not post:
-        raise HTTPException(status_code=404, detail="Post not found")
+    post = get_visible_post_or_404(db, post_id, user.id)
 
     interaction = PostInteraction(
         user_id=user.id,
@@ -1247,9 +1241,7 @@ def toggle_post_reaction(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict[str, object]:
-    post = db.scalar(select(Post).where(Post.id == post_id))
-    if post is None:
-        raise HTTPException(status_code=404, detail="Post not found")
+    post = get_visible_post_or_404(db, post_id, user.id)
 
     existing_reaction = db.scalar(
         select(PostReaction).where(
@@ -1294,9 +1286,7 @@ def list_post_comments(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[CommentResponse]:
-    post = db.scalar(select(Post).where(Post.id == post_id))
-    if post is None:
-        raise HTTPException(status_code=404, detail="Post not found")
+    post = get_visible_post_or_404(db, post_id, user.id)
 
     comments_query = (
         select(PostComment, User)
@@ -1329,9 +1319,7 @@ def create_post_comment(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> CommentResponse:
-    post = db.scalar(select(Post).where(Post.id == post_id))
-    if post is None:
-        raise HTTPException(status_code=404, detail="Post not found")
+    post = get_visible_post_or_404(db, post_id, user.id)
 
     comment = PostComment(
         post_id=post_id,

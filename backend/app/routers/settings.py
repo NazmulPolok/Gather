@@ -1,14 +1,15 @@
 from datetime import datetime, timezone
-import uuid
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user
+from app.core.security import create_access_token
 from app.db.session import get_db
 from app.models.post import Post, PostComment, PostReaction
-from app.models.settings import UserSession, UserSettings
+from app.models.settings import UserSettings
 from app.models.user import User
+from app.schemas.auth import TokenResponse
 from app.schemas.settings import (
     UserSessionResponse,
     UserSettingsResponse,
@@ -64,85 +65,89 @@ def update_user_settings(
     return settings
 
 
+def _describe_user_agent(user_agent: str) -> tuple[str, str]:
+    """Rough, honest device/browser labels from the User-Agent header."""
+    ua = user_agent.lower()
+    if "iphone" in ua:
+        device = "iPhone"
+    elif "ipad" in ua:
+        device = "iPad"
+    elif "android" in ua:
+        device = "Android device"
+    elif "windows" in ua:
+        device = "Windows PC"
+    elif "mac os" in ua or "macintosh" in ua:
+        device = "Mac"
+    elif "linux" in ua:
+        device = "Linux PC"
+    else:
+        device = "Unknown device"
+    if "edg/" in ua:
+        browser = "Microsoft Edge"
+    elif "chrome/" in ua and "chromium" not in ua:
+        browser = "Chrome"
+    elif "firefox/" in ua:
+        browser = "Firefox"
+    elif "safari/" in ua:
+        browser = "Safari"
+    else:
+        browser = "Unknown browser"
+    return device, browser
+
+
 @router.get("/sessions", response_model=list[UserSessionResponse])
 def get_user_sessions(
+    request: Request,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
 ):
-    sessions = db.scalars(
-        select(UserSession)
-        .where(UserSession.user_id == current_user.id)
-        .order_by(desc(UserSession.is_current), desc(UserSession.last_active_at))
-    ).all()
+    """Only the device making this request.
 
-    # If no sessions recorded yet, seed current active session and a trusted desktop/mobile session
-    if not sessions:
-        now = datetime.now(timezone.utc)
-        curr = UserSession(
-            id=f"sess_{uuid.uuid4().hex[:12]}",
-            user_id=current_user.id,
-            device="Windows PC",
-            browser="Chrome 131.0 (Windows NT 10.0)",
-            ip_address="127.0.0.1",
-            location="Dhaka, Bangladesh",
+    Logins are stateless JWTs and are not recorded server-side yet, so other devices cannot be
+    listed or signed out. Previously this endpoint seeded invented sessions (e.g. an iPhone in Dhaka).
+    """
+    now = datetime.now(timezone.utc)
+    device, browser = _describe_user_agent(request.headers.get("user-agent", ""))
+    return [
+        UserSessionResponse(
+            id="current",
+            device=device,
+            browser=browser,
+            ip_address=request.client.host if request.client else None,
+            location=None,
             is_current=True,
             last_active_at=now,
             created_at=now,
         )
-        mobile = UserSession(
-            id=f"sess_{uuid.uuid4().hex[:12]}",
-            user_id=current_user.id,
-            device="Apple iPhone 15 Pro",
-            browser="Safari Mobile 18.1",
-            ip_address="103.145.118.24",
-            location="Dhaka, Bangladesh",
-            is_current=False,
-            last_active_at=now,
-            created_at=now,
-        )
-        db.add_all([curr, mobile])
-        db.commit()
-        sessions = [curr, mobile]
+    ]
 
-    return sessions
+
+_SESSION_TRACKING_UNAVAILABLE = (
+    "Signing out a single device is not available yet: individual sessions are not tracked. "
+    "Use \"Sign out of all other devices\" instead."
+)
 
 
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def terminate_session(
     session_id: str,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
 ):
-    session = db.scalar(
-        select(UserSession).where(
-            UserSession.id == session_id,
-            UserSession.user_id == current_user.id,
-        )
-    )
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-    if session.is_current:
-        raise HTTPException(status_code=400, detail="Cannot terminate current active session here")
-
-    db.delete(session)
-    db.commit()
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail=_SESSION_TRACKING_UNAVAILABLE)
 
 
-@router.post("/sessions/logout-others", status_code=status.HTTP_200_OK)
+@router.post("/sessions/logout-others", response_model=TokenResponse)
 def logout_other_sessions(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-):
-    other_sessions = db.scalars(
-        select(UserSession).where(
-            UserSession.user_id == current_user.id,
-            UserSession.is_current.is_(False),
-        )
-    ).all()
-    for s in other_sessions:
-        db.delete(s)
+) -> TokenResponse:
+    """Revoke every token for this account, then issue a new one so this device stays signed in."""
+    current_user.token_version += 1
     db.commit()
-    return {"message": "All other sessions logged out successfully"}
+    db.refresh(current_user)
+    return TokenResponse(
+        access_token=create_access_token(current_user.id, current_user.token_version),
+        user=current_user,
+    )
 
 
 @router.get("/activity-log")

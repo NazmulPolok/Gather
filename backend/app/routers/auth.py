@@ -3,7 +3,6 @@ from email.message import EmailMessage
 from email.utils import formataddr
 import hashlib
 import hmac
-from pathlib import Path
 import secrets
 import smtplib
 import ssl
@@ -13,10 +12,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.storage import save_upload
+from app.core.storage import UPLOAD_ROOT, save_upload
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import login_limit, otp_limit, signup_limit
-from app.core.media import safe_delete_upload_file, validate_image_file
+from app.core.media import MAX_IMAGE_SIZE, read_upload_limited_sync, safe_delete_upload_file, validate_image_file
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models.community import CommunityMember
@@ -29,6 +28,7 @@ from app.schemas.auth import (
     ForgotPasswordVerifyOTP,
     LoginRequest,
     ProfileUpdate,
+    PublicUserResponse,
     SignupRequest,
     TokenResponse,
     UserProfileResponse,
@@ -37,7 +37,7 @@ from app.schemas.auth import (
 
 router = APIRouter()
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
+UPLOAD_DIR = UPLOAD_ROOT
 AVATARS_DIR = UPLOAD_DIR / "avatars"
 AVATARS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -109,7 +109,7 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> TokenRespon
         db.rollback()
         raise HTTPException(status_code=409, detail="That email address or username is already in use") from exc
     db.refresh(user)
-    return TokenResponse(access_token=create_access_token(user.id), user=user)
+    return TokenResponse(access_token=create_access_token(user.id, user.token_version), user=user)
 
 
 @router.post("/login", response_model=TokenResponse, dependencies=[Depends(login_limit)])
@@ -118,7 +118,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
-    return TokenResponse(access_token=create_access_token(user.id), user=user)
+    return TokenResponse(access_token=create_access_token(user.id, user.token_version), user=user)
 
 
 @router.post("/forgot-password/request-otp", dependencies=[Depends(otp_limit)])
@@ -216,10 +216,12 @@ def verify_password_reset_otp(payload: ForgotPasswordVerifyOTP, db: Session = De
 
     otp_record.is_used = True
     user.password_hash = hash_password(payload.new_password)
+    # Revoke every token issued with the old password (stolen or still open on other devices).
+    user.token_version += 1
     db.commit()
     db.refresh(user)
 
-    return TokenResponse(access_token=create_access_token(user.id), user=user)
+    return TokenResponse(access_token=create_access_token(user.id, user.token_version), user=user)
 
 
 @router.get("/me", response_model=UserResponse)
@@ -228,12 +230,12 @@ def me(user: User = Depends(get_current_user)) -> User:
 
 
 @router.post("/avatar", response_model=UserResponse)
-async def upload_avatar(
+def upload_avatar(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> User:
-    contents = await file.read()
+    contents = read_upload_limited_sync(file, MAX_IMAGE_SIZE)
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"{secrets.token_hex(16)}{ext}"
     dest = AVATARS_DIR / filename
@@ -271,8 +273,9 @@ def update_profile(
         clean_nick = payload.nickname.strip() if payload.nickname and payload.nickname.strip() else None
         user.nickname = clean_nick
     if "avatar_url" in fields_set:
-        clean_avatar = payload.avatar_url.strip() if payload.avatar_url and payload.avatar_url.strip() else None
-        user.avatar_url = clean_avatar
+        # Switching to a preset (or none) frees the previously uploaded avatar file.
+        safe_delete_upload_file(AVATARS_DIR, user.avatar_url, "/uploads/avatars/")
+        user.avatar_url = payload.avatar_url or None
     user.last_seen_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(user)
@@ -311,12 +314,12 @@ def get_user_profile(
     )
 
 
-@router.get("/recommendations", response_model=list[UserResponse])
+@router.get("/recommendations", response_model=list[PublicUserResponse])
 def get_user_recommendations(
     limit: int = 6,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> list[UserResponse]:
+) -> list[PublicUserResponse]:
     # 1. Fetch direct accepted friends of current_user
     direct_friendships = db.scalars(
         select(Friendship).where(
@@ -398,7 +401,7 @@ def get_user_recommendations(
         for u in direct_friends
     }
 
-    result: list[UserResponse] = []
+    result: list[PublicUserResponse] = []
     for cid in sorted_candidate_ids:
         u = user_by_id.get(cid)
         if not u:
@@ -407,9 +410,8 @@ def get_user_recommendations(
         sample_names = [friend_name_map[fid] for fid in mutual_set if fid in friend_name_map][:2]
 
         result.append(
-            UserResponse(
+            PublicUserResponse(
                 id=u.id,
-                email=u.email,
                 first_name=u.first_name,
                 last_name=u.last_name,
                 username=u.username,

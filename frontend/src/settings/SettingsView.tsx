@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type ActivityItem, type AuthUser, type PostItem, type UserSession, type UserSettings } from '../api/client'
+import { api, type ActivityItem, type AuthResponse, type AuthUser, type PostItem, type UserSession, type UserSettings } from '../api/client'
 import { UserAvatar } from '../components/UserAvatar'
 
 // Professional Meta-style SVG Icons
@@ -112,6 +112,8 @@ interface SettingsViewProps {
   onOpenShop?: () => void
   onOpenWatch?: () => void
   onSignOut?: () => void
+  /** Called with the fresh token after "sign out of all other devices" revokes the old ones. */
+  onSessionRenewed?: (result: AuthResponse) => void
 }
 
 type TabType =
@@ -134,7 +136,25 @@ export function SettingsView({
   onOpenShop,
   onOpenWatch,
   onSignOut,
+  onSessionRenewed,
 }: SettingsViewProps) {
+  const [signingOutOthers, setSigningOutOthers] = useState(false)
+
+  async function handleSignOutOtherDevices() {
+    if (!window.confirm('Sign out of Gather on every other device and browser? This device stays signed in.')) return
+    setSigningOutOthers(true)
+    try {
+      const result = await api.logoutOtherSessions(token)
+      onSessionRenewed?.(result)
+      setSavedSuccess('Signed out of all other devices')
+      setTimeout(() => setSavedSuccess(''), 3000)
+    } catch (cause) {
+      alert(cause instanceof Error ? cause.message : 'Could not sign out other devices')
+    } finally {
+      setSigningOutOthers(false)
+    }
+  }
+
   const [activeTab, setActiveTab] = useState<TabType>('privacy')
   const [loading, setLoading] = useState(false)
   const [savedSuccess, setSavedSuccess] = useState('')
@@ -259,30 +279,6 @@ export function SettingsView({
       setTimeout(() => setSavedSuccess(''), 3000)
     } catch {
       alert('Could not unarchive post')
-    }
-  }
-
-  // Terminate remote session
-  async function handleTerminateSession(sessionId: string) {
-    try {
-      await api.terminateUserSession(token, sessionId)
-      setSessions(prev => prev.filter(s => s.id !== sessionId))
-      setSavedSuccess('Session terminated')
-      setTimeout(() => setSavedSuccess(''), 3000)
-    } catch {
-      alert('Could not terminate session')
-    }
-  }
-
-  // Log out other sessions
-  async function handleLogoutOthers() {
-    try {
-      await api.logoutOtherSessions(token)
-      setSessions(prev => prev.filter(s => s.is_current))
-      setSavedSuccess('All other sessions logged out')
-      setTimeout(() => setSavedSuccess(''), 3000)
-    } catch {
-      alert('Could not log out other sessions')
     }
   }
 
@@ -613,7 +609,7 @@ export function SettingsView({
             <div className="fb-settings-section">
               <div className="fb-settings-header">
                 <h3>Security & Active Sessions</h3>
-                <p>Where you're currently logged in, trusted devices, and remote session termination.</p>
+                <p>The device you are using now, and a way to sign out everywhere else.</p>
               </div>
 
               <div className="fb-security-actions-card">
@@ -623,22 +619,22 @@ export function SettingsView({
                   </div>
                   <div>
                     <strong>Two-Factor Authentication (2FA)</strong>
-                    <p>Protect your account with extra security steps on unrecognized logins.</p>
+                    <p>Not available yet. Your account is protected by your password only.</p>
                   </div>
                 </div>
-                <button type="button" className="button button-outline" onClick={() => alert('Two-factor authentication is active on this account.')}>
-                  Enabled
+                <button type="button" className="button button-outline" disabled aria-disabled="true" style={{ opacity: 0.5, cursor: 'not-allowed' }}>
+                  Coming soon
                 </button>
               </div>
 
               <div className="fb-settings-card-group">
                 <div className="fb-sessions-header-row">
                   <div>
-                    <h4>Login Activity & Active Sessions</h4>
-                    <small>Review where your Gather account is active</small>
+                    <h4>This device</h4>
+                    <small>Other devices aren't listed yet, but you can sign all of them out at once. Resetting your password does this too.</small>
                   </div>
-                  <button type="button" className="fb-terminate-all-btn" onClick={handleLogoutOthers}>
-                    Log Out of All Other Sessions
+                  <button type="button" className="fb-terminate-all-btn" onClick={handleSignOutOtherDevices} disabled={signingOutOthers}>
+                    {signingOutOthers ? 'Signing out…' : 'Sign out of all other devices'}
                   </button>
                 </div>
 
@@ -665,19 +661,9 @@ export function SettingsView({
                             )}
                           </div>
                           <div className="fb-session-subtitle">
-                            {sess.browser} • {sess.location || 'Dhaka, Bangladesh'} ({sess.ip_address || '127.0.0.1'})
+                            {sess.browser}{sess.location ? ` • ${sess.location}` : ''}{sess.ip_address ? ` (${sess.ip_address})` : ''}
                           </div>
                         </div>
-                        {!sess.is_current && (
-                          <button
-                            type="button"
-                            className="fb-session-remove-btn"
-                            title="Sign out of this device"
-                            onClick={() => handleTerminateSession(sess.id)}
-                          >
-                            Sign Out
-                          </button>
-                        )}
                       </div>
                     ))}
                   </div>

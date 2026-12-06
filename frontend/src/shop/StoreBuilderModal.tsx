@@ -41,7 +41,7 @@ export function StoreBuilderModal({
   )
   const [subdomain, setSubdomain] = useState(currentConfig?.subdomain || shopSlug)
   const [announcementText, setAnnouncementText] = useState(
-    currentConfig?.announcementBar?.text || 'Free express delivery on orders over $50 | Use code FREESHIP'
+    currentConfig?.announcementBar?.text || 'Free express delivery on orders over $50'
   )
   const [announcementEnabled, setAnnouncementEnabled] = useState(
     currentConfig?.announcementBar?.enabled ?? true

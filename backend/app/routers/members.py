@@ -5,7 +5,9 @@ from sqlalchemy import case, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.cache import invalidate_groups_cache
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import join_limit
 from app.core.ws_manager import manager
 from app.db.session import get_db
 from app.models.group import Group
@@ -25,12 +27,12 @@ class RoleUpdate(BaseModel):
     role: str
 
 
-@router.post("/join/{invite_code}")
+@router.post("/join/{invite_code}", dependencies=[Depends(join_limit)])
 def join_group(invite_code: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict[str, str]:
     if len(invite_code) != 8 or not invite_code.isalnum():
         raise HTTPException(status_code=404, detail="Group not found")
     group = db.scalar(select(Group).where(Group.invite_code == invite_code.upper()))
-    if group is None:
+    if group is None or group.group_type == "direct":
         raise HTTPException(status_code=404, detail="Group not found")
     group_id = group.id
 
@@ -72,6 +74,7 @@ def join_group(invite_code: str, db: Session = Depends(get_db), user: User = Dep
         if existing is not None:
             return {"status": existing.status}
         raise HTTPException(status_code=409, detail="Could not join group") from exc
+    invalidate_groups_cache(user.id)
     return {"status": state}
 
 
@@ -89,12 +92,11 @@ def list_members(
     query = select(Membership, User).join(User).where(Membership.group_id == group_id)
     if requester.role not in ("admin", "moderator"):
         query = query.where(Membership.status == "active")
-    query = query.order_by(Membership.status, User.email)
+    query = query.order_by(Membership.status, User.username)
     rows = db.execute(query).all()
     return [
         {
             "user_id": membership.user_id,
-            "email": member.email,
             "first_name": member.first_name,
             "last_name": member.last_name,
             "username": member.username,
@@ -190,6 +192,7 @@ def approve_member(
     pending.status = "active"
     _resolve_join_requests(db, group_id, user_id, "accepted")
     db.commit()
+    invalidate_groups_cache(user_id)
     return {"status": "active"}
 
 
@@ -227,12 +230,14 @@ def leave_group(
             # The departing user is the last active member, so the empty group has no future admin.
             db.delete(group)
             db.commit()
+            invalidate_groups_cache(user.id)
             return {"status": "group_deleted"}
         successor.role = "admin"
         group.owner_id = successor.user_id
 
     db.delete(membership)
     db.commit()
+    invalidate_groups_cache(user.id)
     return {"status": "left"}
 
 
@@ -247,6 +252,14 @@ def remove_member(
     if target_user_id == user.id:
         raise HTTPException(status_code=400, detail="Use the leave group action to remove yourself")
 
+    group = db.get(Group, group_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="Group not found")
+    if group.group_type == "direct":
+        raise HTTPException(status_code=400, detail="Members cannot be removed from a direct chat")
+    if target_user_id == group.owner_id:
+        raise HTTPException(status_code=403, detail="The group owner cannot be removed")
+
     target = db.scalar(
         select(Membership).where(
             Membership.group_id == group_id,
@@ -256,14 +269,17 @@ def remove_member(
     if target is None:
         raise HTTPException(status_code=404, detail="Group member not found")
 
+    if target.role == "admin" and target.status == "active" and group.owner_id != user.id:
+        raise HTTPException(status_code=403, detail="Only the group owner can remove another admin")
+
     if target.status == "pending":
         _resolve_join_requests(db, group_id, target_user_id, "declined")
 
-    group = db.get(Group, group_id)
-    if group is not None and group.owner_id == target_user_id:
-        group.owner_id = user.id
     db.delete(target)
     db.commit()
+    invalidate_groups_cache(target_user_id)
+    # Their open chat socket would otherwise keep receiving this group's messages.
+    manager.close_user_in_group_threadsafe(group_id, target_user_id)
     return {"status": "removed"}
 
 

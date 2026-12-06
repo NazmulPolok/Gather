@@ -1,14 +1,14 @@
 """shop_courier_integrations
 
 Revision ID: 0021_shop_courier_integrations
-Revises: 0020_watch_engine
+Revises: 0020b_shop_core_tables
 Create Date: 2026-12-03 10:58:00
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "0021_shop_courier_integrations"
-down_revision = "0020_watch_engine"
+down_revision = "0020b_shop_core_tables"
 branch_labels = None
 depends_on = None
 

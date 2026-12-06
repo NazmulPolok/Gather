@@ -102,12 +102,9 @@ export function CallModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 animate-in fade-in duration-200">
       <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl flex flex-col items-center p-8 text-white">
         
-        {/* End-to-end Encrypted Call Pill */}
-        <div className="mb-6 flex items-center gap-1.5 rounded-full bg-slate-800/80 px-3 py-1 text-xs font-medium text-emerald-400 border border-emerald-500/20">
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-          </svg>
-          <span>End-to-End Encrypted Call</span>
+        {/* Calling is a preview: audio/video is not transmitted between participants yet. */}
+        <div className="mb-6 flex items-center gap-1.5 rounded-full bg-slate-800/80 px-3 py-1 text-xs font-medium text-amber-300 border border-amber-500/20">
+          <span>Preview: calls do not connect yet</span>
         </div>
 
         {/* Video / Avatar Container */}

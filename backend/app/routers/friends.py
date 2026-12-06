@@ -5,12 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.core.cache import cache
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import friend_request_limit
 from app.db.session import get_db
 from app.models.friendship import Friendship
 from app.models.notification import Notification
 from app.models.settings import UserSettings
 from app.models.user import User
-from app.schemas.auth import UserResponse
+from app.schemas.auth import PublicUserResponse
 from app.schemas.notification import FriendRequestItem, FriendStatusResponse, UserSearchResult
 
 router = APIRouter()
@@ -21,7 +22,7 @@ def invalidate_friend_caches():
     cache.delete_pattern("gather:recommendations:*")
 
 
-@router.post("/request/{target_user_id}", response_model=FriendStatusResponse)
+@router.post("/request/{target_user_id}", response_model=FriendStatusResponse, dependencies=[Depends(friend_request_limit)])
 def send_friend_request(
     target_user_id: int,
     db: Session = Depends(get_db),
@@ -335,16 +336,16 @@ def get_friend_requests(
     return results
 
 
-@router.get("", response_model=list[UserResponse])
+@router.get("", response_model=list[PublicUserResponse])
 def get_friends_list(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> list[UserResponse]:
+) -> list[PublicUserResponse]:
     cache_key = f"gather:friends:{current_user.id}"
-    cached = cache.get(cache_key)
-    if cached and isinstance(cached, list):
+    cached = cache.get_json(cache_key)
+    if isinstance(cached, list):
         try:
-            return [UserResponse(**item) for item in cached]
+            return [PublicUserResponse(**item) for item in cached]
         except Exception:
             pass
 
@@ -364,12 +365,12 @@ def get_friends_list(
     ]
 
     if not friend_user_ids:
-        cache.set(cache_key, [], ttl=60)
+        cache.set_json(cache_key, [], ex=60)
         return []
 
     friends = db.scalars(select(User).where(User.id.in_(friend_user_ids))).all()
-    resp_items = [UserResponse.model_validate(u) for u in friends]
-    cache.set(cache_key, [r.model_dump(mode="json") for r in resp_items], ttl=60)
+    resp_items = [PublicUserResponse.model_validate(u) for u in friends]
+    cache.set_json(cache_key, [r.model_dump(mode="json") for r in resp_items], ex=60)
     return resp_items
 
 
@@ -536,12 +537,12 @@ def unblock_user(
     )
 
 
-@router.get("/user/{identifier}", response_model=list[UserResponse])
+@router.get("/user/{identifier}", response_model=list[PublicUserResponse])
 def get_user_friends_list(
     identifier: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> list[UserResponse]:
+) -> list[PublicUserResponse]:
     target_user: User | None = None
     if identifier.isdigit():
         target_user = db.scalar(select(User).where(User.id == int(identifier)))
@@ -591,23 +592,22 @@ def search_users(
     terms = clean_query.split()
 
     conditions = [
-        func.lower(User.username).contains(clean_query),
-        func.lower(User.first_name).contains(clean_query),
-        func.lower(User.last_name).contains(clean_query),
-        func.lower(func.coalesce(User.email, "")).contains(clean_query),
-        func.lower(func.coalesce(User.nickname, "")).contains(clean_query),
-        func.lower(func.concat(User.first_name, " ", User.last_name)).contains(clean_query),
-        func.lower(func.concat(User.last_name, " ", User.first_name)).contains(clean_query),
+        func.lower(User.username).contains(clean_query, autoescape=True),
+        func.lower(User.first_name).contains(clean_query, autoescape=True),
+        func.lower(User.last_name).contains(clean_query, autoescape=True),
+        func.lower(func.coalesce(User.nickname, "")).contains(clean_query, autoescape=True),
+        func.lower(func.concat(User.first_name, " ", User.last_name)).contains(clean_query, autoescape=True),
+        func.lower(func.concat(User.last_name, " ", User.first_name)).contains(clean_query, autoescape=True),
     ]
 
     if len(terms) > 1:
         from sqlalchemy import and_
         term_conds = [
             or_(
-                func.lower(User.username).contains(t),
-                func.lower(User.first_name).contains(t),
-                func.lower(User.last_name).contains(t),
-                func.lower(func.coalesce(User.nickname, "")).contains(t),
+                func.lower(User.username).contains(t, autoescape=True),
+                func.lower(User.first_name).contains(t, autoescape=True),
+                func.lower(User.last_name).contains(t, autoescape=True),
+                func.lower(func.coalesce(User.nickname, "")).contains(t, autoescape=True),
             )
             for t in terms
         ]
@@ -617,8 +617,8 @@ def search_users(
         select(User)
         .where(or_(*conditions))
         .order_by(
-            # Exact username match first, then current user at bottom or top
-            func.lower(User.username) == clean_query,
+            # Exact username match first (a plain boolean sorts False first, which put it last).
+            (func.lower(User.username) == clean_query).desc(),
             User.created_at.desc(),
         )
         .limit(limit)

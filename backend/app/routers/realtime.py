@@ -1,33 +1,31 @@
+import asyncio
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect, status
-from jose import JWTError, jwt
-
-from app.core.config import settings
-from app.core.security import ALGORITHM
+from app.core.security import user_from_token
 from app.core.ws_manager import user_channels
 from app.db.session import SessionLocal
-from app.models.user import User
 
 router = APIRouter()
 
 
-@router.websocket("/ws")
-async def user_socket(websocket: WebSocket, token: str = Query(...)) -> None:
-    try:
-        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[ALGORITHM])
-        user_id = int(payload["sub"])
-    except (JWTError, KeyError, ValueError):
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
-
+def _authorize(token: str) -> int | None:
+    """Runs in a worker thread: resolve the token and record presence."""
     with SessionLocal() as db:
-        user = db.get(User, user_id)
+        user = user_from_token(db, token)
         if user is None:
-            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-            return
+            return None
         user.last_seen_at = datetime.now(timezone.utc)
         db.commit()
+        return user.id
+
+
+@router.websocket("/ws")
+async def user_socket(websocket: WebSocket, token: str = Query(...)) -> None:
+    user_id = await asyncio.to_thread(_authorize, token)
+    if user_id is None:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
 
     await user_channels.connect(websocket, user_id)
     await websocket.send_json({"type": "hello"})

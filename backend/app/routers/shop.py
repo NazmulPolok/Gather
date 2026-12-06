@@ -1,15 +1,14 @@
 from datetime import datetime, timezone
-from pathlib import Path
 import re
 import secrets
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.cache import cache, make_key
-from app.core.storage import save_upload
+from app.core.storage import UPLOAD_ROOT, save_upload
 from app.core.dependencies import get_current_user
-from app.core.media import validate_image_file
+from app.core.media import MAX_IMAGE_SIZE, read_upload_limited_sync, validate_image_file
 from app.db.session import get_db
 from app.models.shop import CourierIntegration, Order, OrderItem, OrderTrackingEvent, Product, Shop
 from app.models.user import User
@@ -41,6 +40,11 @@ from app.schemas.shop import (
 )
 
 router = APIRouter()
+
+# Checkout pricing rules (mirrored in the storefront's cart summary).
+MAX_ITEM_QUANTITY = 100
+FREE_SHIPPING_THRESHOLD = 50.0
+STANDARD_SHIPPING_FEE = 9.99
 
 
 def _slugify(text: str) -> str:
@@ -83,17 +87,17 @@ def _format_shop_response(shop: Shop, db: Session) -> ShopResponse:
 
 # --- SHOP MANAGEMENT ENDPOINTS ---
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent.parent / "uploads"
+UPLOAD_DIR = UPLOAD_ROOT
 SHOPS_DIR = UPLOAD_DIR / "shops"
 SHOPS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 @router.post("/upload")
-async def upload_shop_image(
+def upload_shop_image(
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
 ):
-    contents = await file.read()
+    contents = read_upload_limited_sync(file, MAX_IMAGE_SIZE)
     ext = validate_image_file(contents, file.content_type or "")
     filename = f"shop_{secrets.token_hex(12)}{ext}"
     dest = SHOPS_DIR / filename
@@ -442,7 +446,30 @@ def create_order(
     if not payload.items:
         raise HTTPException(status_code=400, detail="Cart cannot be empty.")
 
-    total_amount = sum(item.price * max(1, item.quantity) for item in payload.items)
+    # Prices, names and images come from the database, never from the client: the browser used to
+    # send its own price, so any order could be placed at any amount.
+    quantities: dict[int, int] = {}
+    for item in payload.items:
+        if item.product_id is None:
+            raise HTTPException(status_code=400, detail="Every cart item must reference a product.")
+        quantities[item.product_id] = quantities.get(item.product_id, 0) + item.quantity
+    for product_id, qty in quantities.items():
+        if qty > MAX_ITEM_QUANTITY:
+            raise HTTPException(status_code=400, detail=f"You can order at most {MAX_ITEM_QUANTITY} of a single product.")
+
+    products = {
+        p.id: p for p in db.scalars(select(Product).where(Product.id.in_(quantities.keys()))).all()
+    }
+    missing = [pid for pid in quantities if pid not in products]
+    if missing:
+        raise HTTPException(status_code=400, detail="Some items in your cart are no longer available.")
+    out_of_stock = [products[pid].name for pid in quantities if not products[pid].in_stock]
+    if out_of_stock:
+        raise HTTPException(status_code=400, detail=f"Out of stock: {', '.join(out_of_stock)}")
+
+    subtotal = round(sum(products[pid].price * qty for pid, qty in quantities.items()), 2)
+    shipping_fee = 0.0 if subtotal > FREE_SHIPPING_THRESHOLD else STANDARD_SHIPPING_FEE
+    total_amount = round(subtotal + shipping_fee, 2)
     order_code = f"ORD-{secrets.token_hex(4).upper()}"
 
     order = Order(
@@ -460,20 +487,15 @@ def create_order(
     db.flush()
 
     order_items: list[OrderItem] = []
-    for item in payload.items:
-        resolved_pid = item.product_id
-        if not resolved_pid and item.product_name:
-            matched_prod = db.scalar(select(Product).where(func.lower(Product.name) == item.product_name.strip().lower()))
-            if matched_prod:
-                resolved_pid = matched_prod.id
-
+    for product_id, qty in quantities.items():
+        product = products[product_id]
         oi = OrderItem(
             order_id=order.id,
-            product_id=resolved_pid,
-            product_name=item.product_name,
-            price=item.price,
-            quantity=max(1, item.quantity),
-            image_url=item.image_url,
+            product_id=product.id,
+            product_name=product.name,
+            price=product.price,
+            quantity=qty,
+            image_url=product.image_url,
         )
         db.add(oi)
         order_items.append(oi)
@@ -573,17 +595,13 @@ def get_merchant_orders(
     if not shop_products:
         return []
 
+    # Match strictly by product id: names are not unique across shops, and matching by name
+    # exposed other merchants' customers (names, phones, addresses).
     shop_product_ids = {p.id for p in shop_products}
-    shop_product_names = {p.name.strip().lower() for p in shop_products if p.name}
 
     order_ids = db.scalars(
         select(OrderItem.order_id)
-        .where(
-            or_(
-                OrderItem.product_id.in_(shop_product_ids),
-                func.lower(OrderItem.product_name).in_(shop_product_names),
-            )
-        )
+        .where(OrderItem.product_id.in_(shop_product_ids))
         .distinct()
     ).all()
 
@@ -602,7 +620,6 @@ def get_merchant_orders(
         merchant_items = [
             it for it in o.items
             if (it.product_id and it.product_id in shop_product_ids)
-            or (it.product_name and it.product_name.strip().lower() in shop_product_names)
         ]
         if not merchant_items:
             continue
@@ -664,11 +681,9 @@ def update_merchant_order_status(
 
     shop_products = db.scalars(select(Product).where(Product.shop_id == shop.id)).all()
     shop_product_ids = {p.id for p in shop_products}
-    shop_product_names = {p.name.strip().lower() for p in shop_products if p.name}
     merchant_items = [
         it for it in order.items
         if (it.product_id and it.product_id in shop_product_ids)
-        or (it.product_name and it.product_name.strip().lower() in shop_product_names)
     ]
     if not merchant_items:
         raise HTTPException(
@@ -750,17 +765,13 @@ def get_merchant_analytics(
             total_products=0,
         )
 
+    # Match strictly by product id: names are not unique across shops, and matching by name
+    # exposed other merchants' customers (names, phones, addresses).
     shop_product_ids = {p.id for p in shop_products}
-    shop_product_names = {p.name.strip().lower() for p in shop_products if p.name}
 
     order_ids = db.scalars(
         select(OrderItem.order_id)
-        .where(
-            or_(
-                OrderItem.product_id.in_(shop_product_ids),
-                func.lower(OrderItem.product_name).in_(shop_product_names),
-            )
-        )
+        .where(OrderItem.product_id.in_(shop_product_ids))
         .distinct()
     ).all()
 
@@ -789,7 +800,6 @@ def get_merchant_analytics(
         merchant_items = [
             it for it in o.items
             if (it.product_id and it.product_id in shop_product_ids)
-            or (it.product_name and it.product_name.strip().lower() in shop_product_names)
         ]
         total_revenue += sum(it.price * it.quantity for it in merchant_items)
         if o.status.lower() in ["processing"]:
@@ -814,49 +824,18 @@ def validate_coupon(
     payload: CouponValidateRequest,
     user: User = Depends(get_current_user),
 ) -> CouponValidateResponse:
+    # Promo codes are not validated or applied to orders server-side yet. This endpoint used to accept
+    # three hard-coded codes whose discount was never charged, so it now always declines.
     code = payload.code.strip().upper()
-    subtotal = payload.cart_subtotal
-    valid_coupons = {
-        "SAVE20": {"type": "percentage", "value": 20.0, "min_spend": 40.0},
-        "FREESHIP": {"type": "fixed", "value": 9.99, "min_spend": 30.0},
-        "WELCOME10": {"type": "fixed", "value": 10.0, "min_spend": 25.0},
-    }
-    if code not in valid_coupons:
-        return CouponValidateResponse(
-            is_valid=False,
-            code=code,
-            discount_type="none",
-            discount_value=0.0,
-            min_spend=0.0,
-            discount_amount=0.0,
-            final_total=subtotal,
-            message="Invalid or expired promo coupon code.",
-        )
-    c = valid_coupons[code]
-    if subtotal < c["min_spend"]:
-        return CouponValidateResponse(
-            is_valid=False,
-            code=code,
-            discount_type=c["type"],
-            discount_value=c["value"],
-            min_spend=c["min_spend"],
-            discount_amount=0.0,
-            final_total=subtotal,
-            message=f"Minimum spend of ${c['min_spend']:.2f} required for promo code {code}.",
-        )
-    if c["type"] == "percentage":
-        discount = round((subtotal * c["value"]) / 100.0, 2)
-    else:
-        discount = min(subtotal, c["value"])
     return CouponValidateResponse(
-        is_valid=True,
+        is_valid=False,
         code=code,
-        discount_type=c["type"],
-        discount_value=c["value"],
-        min_spend=c["min_spend"],
-        discount_amount=discount,
-        final_total=max(0.0, round(subtotal - discount, 2)),
-        message=f"Promo code {code} applied successfully! You saved ${discount:.2f}.",
+        discount_type="none",
+        discount_value=0.0,
+        min_spend=0.0,
+        discount_amount=0.0,
+        final_total=payload.cart_subtotal,
+        message="Promo codes are not available yet.",
     )
 
 
@@ -886,6 +865,25 @@ def _build_courier_response(integration: CourierIntegration, base_url: str = "")
         last_synced_at=integration.last_synced_at,
         created_at=integration.created_at,
     )
+
+
+def _order_has_shop_item(db: Session, order_id: int, shop_id: int) -> bool:
+    return bool(
+        db.scalar(
+            select(OrderItem.id)
+            .join(Product, OrderItem.product_id == Product.id)
+            .where(OrderItem.order_id == order_id, Product.shop_id == shop_id)
+            .limit(1)
+        )
+    )
+
+
+def _can_view_order(db: Session, order: Order, user_id: int) -> bool:
+    """The buyer, or a merchant who sold at least one item in the order."""
+    if order.user_id == user_id:
+        return True
+    shop = db.scalar(select(Shop).where(Shop.owner_id == user_id))
+    return shop is not None and _order_has_shop_item(db, order.id, shop.id)
 
 
 def _get_owned_shop_or_404(db: Session, user_id: int) -> Shop:
@@ -1077,7 +1075,8 @@ def receive_courier_webhook(
         raise HTTPException(status_code=404, detail="Active courier webhook not found.")
 
     order = db.scalar(select(Order).where(Order.order_code == payload.order_code.strip()))
-    if not order:
+    # A courier token may only update orders that contain this shop's products.
+    if not order or not _order_has_shop_item(db, order.id, integration.shop_id):
         raise HTTPException(status_code=404, detail=f"Order '{payload.order_code}' not found.")
 
     tracking_id = (payload.tracking_id or order.tracking_id or f"TRK-{order.id:06d}").strip()
@@ -1117,22 +1116,26 @@ def get_order_tracking(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> CourierTrackingResponse:
-    cache_key = make_key("order_tracking", order_code)
-    cached = cache.get_json(cache_key)
-    if isinstance(cached, dict):
-        return CourierTrackingResponse(**cached)
-
     order = db.scalar(
         select(Order)
         .options(selectinload(Order.tracking_events))
         .where(Order.order_code == order_code)
     )
-    dest_city = order.shipping_city if order else "Dhaka"
-    order_status = order.status if order else "In Transit"
-    courier_name = (order.courier_name if order and order.courier_name else "Steadfast Courier Express")
-    tracking_num = (order.tracking_id if order and order.tracking_id else f"TRK-{order.id if order else 771000:06d}")
+    # Only the buyer or a merchant with items in this order may see its tracking.
+    if order is None or not _can_view_order(db, order, user.id):
+        raise HTTPException(status_code=404, detail="Order not found.")
 
-    if order and order.tracking_events:
+    cache_key = make_key("order_tracking", order_code)
+    cached = cache.get_json(cache_key)
+    if isinstance(cached, dict):
+        return CourierTrackingResponse(**cached)
+    # Only real data: no invented courier, tracking number or checkpoints.
+    dest_city = order.shipping_city
+    order_status = order.status
+    courier_name = order.courier_name or "Not assigned yet"
+    tracking_num = order.tracking_id or "Not assigned yet"
+
+    if order.tracking_events:
         checkpoints = [
             CourierCheckpoint(
                 title=ev.status,
@@ -1145,35 +1148,11 @@ def get_order_tracking(
     else:
         checkpoints = [
             CourierCheckpoint(
-                title="Order Placed & Label Created",
-                desc="Merchant generated courier manifest and packed items with security seal.",
-                time="09:15 AM",
+                title="Order placed",
+                desc=f"Current status: {order_status}. Courier updates will appear here once the merchant ships the order.",
+                time=order.created_at.strftime("%b %d, %I:%M %p"),
                 done=True,
-            ),
-            CourierCheckpoint(
-                title="Collected by Courier Agent",
-                desc=f"{courier_name} rider received package from merchant fulfillment depot.",
-                time="11:40 AM",
-                done=order_status.lower() in ["in transit", "on the way", "shipped", "out for delivery", "delivered"],
-            ),
-            CourierCheckpoint(
-                title="Sorting Hub Scanning",
-                desc="Package inspected, weighed, and dispatched on primary transit vehicle.",
-                time="02:20 PM",
-                done=order_status.lower() in ["on the way", "shipped", "out for delivery", "delivered"],
-            ),
-            CourierCheckpoint(
-                title="Out for Delivery to Customer",
-                desc=f"Local delivery rider assigned for final doorstep handover in {dest_city}.",
-                time="04:30 PM",
-                done=order_status.lower() in ["on the way", "out for delivery", "delivered"],
-            ),
-            CourierCheckpoint(
-                title="Delivered & Verified",
-                desc="Customer signed confirmation and delivery verification complete.",
-                time="05:45 PM",
-                done=order_status.lower() == "delivered",
-            ),
+            )
         ]
 
     resp = CourierTrackingResponse(
@@ -1194,24 +1173,9 @@ def request_merchant_payout(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> PayoutResponse:
-    shop = db.scalar(select(Shop).where(Shop.owner_id == user.id))
-    if not shop:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="You do not have an active merchant shop.",
-        )
-    ref_id = f"PAY-{secrets.token_hex(4).upper()}"
-    arrival = (
-        "Within 24 hours (Next Settlement Window)"
-        if payload.payout_method == "bank"
-        else "Instant MFS Transfer (Within 10 mins)"
-    )
-    return PayoutResponse(
-        status="approved",
-        reference_id=ref_id,
-        amount=payload.amount,
-        payout_method=payload.payout_method,
-        account_number=payload.account_number,
-        estimated_arrival=arrival,
-        message=f"Payout request of ${payload.amount:.2f} processed. Funds dispatched to {payload.account_number}.",
+    # Gather does not process payments or hold merchant funds, so there is nothing to pay out.
+    # This endpoint used to answer "approved ... Funds dispatched" without moving any money.
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="Payouts are not available yet. Gather does not process payments or hold merchant funds.",
     )

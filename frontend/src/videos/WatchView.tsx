@@ -1241,11 +1241,14 @@ export function WatchView({
                 </button>
 
                 {/* Super Thanks (Feature 7.3) */}
+                {/* No payment processing exists, so tipping is disabled rather than recording fake donations. */}
                 <button
                   type="button"
                   className="yt-action-pill-btn thanks"
-                  onClick={() => setIsSuperThanksOpen(true)}
-                  title="Send a Super Thanks donation"
+                  disabled
+                  aria-disabled="true"
+                  style={{ opacity: 0.5, cursor: 'not-allowed' }}
+                  title="Super Thanks is coming soon"
                 >
                   <IconDollar size={15} />
                   <span>Thanks</span>

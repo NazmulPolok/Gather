@@ -117,7 +117,6 @@ export type Group = {
 
 export type Member = {
   user_id: number
-  email: string
   first_name: string
   last_name: string
   username: string
@@ -492,7 +491,7 @@ export const api = {
     request<Group>('/api/groups', { method: 'POST', body: JSON.stringify({ name, join_policy, group_type: group_type || 'group' }) }, token),
   getOrCreateDirectChat: (token: string, peerId: number) =>
     request<Group>(`/api/groups/direct/${peerId}`, { method: 'POST' }, token),
-  updateGroup: (token: string, groupId: number, data: { name?: string; join_policy?: Group['join_policy']; avatar_url?: string | null }) => request<Group>(`/api/groups/${groupId}`, { method: 'PATCH', body: JSON.stringify(data) }, token),
+  updateGroup: (token: string, groupId: number, data: { name?: string; join_policy?: Group['join_policy'] }) => request<Group>(`/api/groups/${groupId}`, { method: 'PATCH', body: JSON.stringify(data) }, token),
   uploadGroupAvatar: (token: string, groupId: number, file: File) => {
     const formData = new FormData()
     formData.append('file', file)
@@ -577,15 +576,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ mute }),
     }, token),
-  registerE2EEKeys: (token: string, data: { device_id: string; identity_key: string; signed_pre_key?: string; one_time_pre_key?: string }) =>
-    request<{ status: string; registered_at: string }>('/api/e2ee/keys', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }, token),
-  getUserE2EEKey: (token: string, userId: number) =>
-    request<{ user_id: number; device_id: string; identity_key: string; signed_pre_key?: string }>(`/api/e2ee/keys/${userId}`, {}, token),
-  getSafetyNumber: (token: string, peerUserId: number) =>
-    request<{ user_id: number; peer_user_id: number; safety_number: string }>(`/api/e2ee/safety-number/${peerUserId}`, {}, token),
   createCall: (token: string, data: { call_type: 'audio' | 'video'; peer_user_id?: number; group_id?: number }) =>
     request<{ call_id: string; session_id: string; call_type: string; status: string }>('/api/e2ee/calls', {
       method: 'POST',
@@ -746,7 +736,8 @@ export const api = {
   updateUserSettings: (token: string, data: Partial<UserSettings>) => request<UserSettings>('/api/user/settings', { method: 'PATCH', body: JSON.stringify(data) }, token),
   getUserSessions: (token: string) => request<UserSession[]>('/api/user/sessions', {}, token),
   terminateUserSession: (token: string, sessionId: string) => request<void>(`/api/user/sessions/${sessionId}`, { method: 'DELETE' }, token),
-  logoutOtherSessions: (token: string) => request<{ message: string }>('/api/user/sessions/logout-others', { method: 'POST' }, token),
+  // Revokes every other token for this account and returns a fresh token for this device.
+  logoutOtherSessions: (token: string) => request<AuthResponse>('/api/user/sessions/logout-others', { method: 'POST' }, token),
   getUserActivityLog: (token: string) => request<{ activities: ActivityItem[] }>('/api/user/activity-log', {}, token),
 
   // Post Actions & Life Cycle
@@ -802,7 +793,7 @@ export const api = {
     request<ApiProduct>(`/api/shop/products/${productId}`, { method: 'PATCH', body: JSON.stringify(data) }, token),
   deleteProduct: (token: string, productId: number) =>
     request<{ status: string; deleted_product_id: number }>(`/api/shop/products/${productId}`, { method: 'DELETE' }, token),
-  createOrder: (token: string, data: { shipping_name: string; shipping_phone: string; shipping_address: string; shipping_city: string; payment_method: string; items: { product_id?: number; product_name: string; price: number; quantity: number; image_url?: string | null }[] }) =>
+  createOrder: (token: string, data: { shipping_name: string; shipping_phone: string; shipping_address: string; shipping_city: string; payment_method: string; items: { product_id: number; quantity: number }[] }) =>
     request<ApiOrder>('/api/shop/orders', { method: 'POST', body: JSON.stringify(data) }, token),
   getMyOrders: (token: string, page?: { limit?: number; offset?: number }) => {
     const q = new URLSearchParams()

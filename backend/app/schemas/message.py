@@ -20,8 +20,9 @@ class MessageCreate(BaseModel):
     is_anonymous: bool = False
     is_forwarded: bool = False
 
-    # E2EE (End-to-End Encryption) Fields
-    is_e2ee: bool = True
+    # Reserved for future end-to-end encryption. Messages are NOT end-to-end encrypted today,
+    # so the server always stores is_e2ee=False regardless of what the client sends.
+    is_e2ee: bool = False
     e2ee_ciphertext: str | None = None
     e2ee_iv: str | None = None
     e2ee_key_id: str | None = None
@@ -90,7 +91,7 @@ class MessageResponse(BaseModel):
     edited_at: datetime | None = None
     is_pinned: bool = False
     is_forwarded: bool = False
-    is_e2ee: bool = True
+    is_e2ee: bool = False
     e2ee_ciphertext: str | None = None
     e2ee_iv: str | None = None
     e2ee_key_id: str | None = None

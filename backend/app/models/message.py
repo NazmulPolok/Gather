@@ -34,7 +34,7 @@ class Message(Base):
     is_forwarded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
     
     # E2EE (End-to-End Encryption) Fields
-    is_e2ee: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    is_e2ee: Mapped[bool] = mapped_column(Boolean, default=False, server_default="true", nullable=False)
     e2ee_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
     e2ee_iv: Mapped[str | None] = mapped_column(String(64), nullable=True)
     e2ee_key_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
