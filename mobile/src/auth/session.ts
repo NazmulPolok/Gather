@@ -1,6 +1,7 @@
 import { AppState } from 'react-native';
 
 import { createAuthApi } from '@/api/endpoints/auth';
+import { createChatApi } from '@/api/endpoints/chat';
 import { isApiError } from '@/api/errors';
 import { createHttpClient } from '@/api/http';
 import { queryClient } from '@/api/queryClient';
@@ -40,6 +41,7 @@ export const http = createHttpClient({
 });
 
 export const authApi = createAuthApi(http);
+export const chatApi = createChatApi(http, () => useSessionStore.getState().user?.id ?? 0);
 
 // The refresh request itself must not wait on a refresh (that would deadlock), so it reads the token raw.
 const refreshApi = createAuthApi(

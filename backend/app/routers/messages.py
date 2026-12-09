@@ -13,6 +13,7 @@ from app.core.cache import cache, make_key, invalidate_group_messages, invalidat
 from app.core.storage import UPLOAD_ROOT, save_upload
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import message_limit, upload_limit
+from app.core.ws_auth import close_policy_violation, read_first_message_token
 from app.core.media import (
     ATTACHMENT_EXTENSIONS,
     MAX_ATTACHMENT_SIZE,
@@ -935,12 +936,17 @@ def _ws_touch_last_seen(user_id: int, when: datetime) -> None:
 async def group_websocket(
     websocket: WebSocket,
     group_id: int,
-    token: str = Query(...),
+    token: str | None = Query(default=None),
 ):
+    # Web clients pass ?token=; native clients omit it and send {"type": "auth", "token": ...} first.
+    if token is None:
+        token = await read_first_message_token(websocket)
+        if token is None:
+            return
     # Database work runs in a worker thread so it never blocks the event loop serving every socket.
     user_info = await asyncio.to_thread(_ws_authorize, token, group_id)
     if user_info is None:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        await close_policy_violation(websocket)
         return
 
     await manager.connect(websocket, group_id, user_info)

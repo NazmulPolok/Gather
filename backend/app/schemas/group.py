@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
@@ -42,6 +43,22 @@ class DirectPeerResponse(BaseModel):
     avatar_url: str | None = None
 
     model_config = {"from_attributes": True}
+
+
+class InboxLastMessage(BaseModel):
+    id: int
+    preview: str
+    sender_name: str
+    is_own: bool = False
+    created_at: datetime
+
+
+class InboxSummaryItem(BaseModel):
+    """Per-conversation inbox extras, kept out of GroupResponse because that list is cached."""
+
+    group_id: int
+    unread_count: int = 0
+    last_message: InboxLastMessage | None = None
 
 
 class GroupResponse(BaseModel):

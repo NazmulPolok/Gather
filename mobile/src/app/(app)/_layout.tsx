@@ -4,9 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OfflineBanner } from '@/components/ui/OfflineBanner';
 import { useOnline } from '@/hooks/useOnline';
+import { useUserSocket } from '@/realtime/useUserSocket';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function AppLayout() {
+  useUserSocket();
   const online = useOnline();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();

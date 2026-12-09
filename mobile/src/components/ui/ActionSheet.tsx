@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import type { IconName } from '@/components/icons/Icon';
@@ -20,15 +21,19 @@ export function ActionSheet({
   onClose,
   title,
   actions,
+  header,
 }: {
   visible: boolean;
   onClose: () => void;
   title?: string;
   actions: readonly SheetAction[];
+  /** Optional content above the actions (e.g. a reaction bar). */
+  header?: ReactNode;
 }) {
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
       <View>
+        {header}
         {actions.map((a) => (
           <ListRow
             key={a.key}

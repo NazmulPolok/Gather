@@ -1,7 +1,8 @@
 import json
 import secrets
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import select
+from datetime import datetime, timezone
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.cache import cache, make_key, invalidate_groups_cache
@@ -11,8 +12,10 @@ from app.core.media import MAX_IMAGE_SIZE, read_upload_limited_sync, safe_delete
 from app.db.session import get_db
 from app.models.group import Group
 from app.models.membership import Membership
+from app.models.message import Message
+from app.models.notification import Notification
 from app.models.user import User
-from app.schemas.group import GroupCreate, GroupResponse, GroupUpdate, DirectPeerResponse
+from app.schemas.group import GroupCreate, GroupResponse, GroupUpdate, DirectPeerResponse, InboxLastMessage, InboxSummaryItem
 from app.services.permissions import active_membership, admin_membership
 from app.services.visibility import is_blocked_between
 
@@ -151,6 +154,79 @@ def create_group(payload: GroupCreate, db: Session = Depends(get_db), user: User
     db.refresh(group)
     invalidate_groups_cache(user.id)
     return serialize_group(group, user.id)
+
+
+PREVIEW_MAX = 140
+
+
+def message_preview(message: Message) -> str:
+    """One-line inbox text. Never exposes encrypted or attachment internals."""
+    if message.is_e2ee:
+        return "Message"
+    if message.voice_duration is not None:
+        return "Voice message"
+    if message.image_url:
+        return "Photo"
+    if message.location_lat is not None:
+        return "Location"
+    if message.file_url:
+        return message.file_name or "Attachment"
+    text = " ".join((message.body or "").split())
+    return text[:PREVIEW_MAX] or "Message"
+
+
+@router.get("/inbox-summary", response_model=list[InboxSummaryItem])
+def inbox_summary(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> list[InboxSummaryItem]:
+    """Unread count and last message for each of the user's conversations.
+
+    Deliberately not cached (``GET /api/groups`` is), so badges never lag behind a new message.
+    Anonymous senders are shown as "Anonymous", exactly like the message list.
+    """
+    group_ids = list(db.scalars(
+        select(Membership.group_id).where(Membership.user_id == user.id, Membership.status == "active")
+    ).all())
+    if not group_ids:
+        return []
+
+    now = datetime.now(timezone.utc)
+    ranked = (
+        select(
+            Message.id.label("id"),
+            func.row_number().over(partition_by=Message.group_id, order_by=Message.id.desc()).label("rn"),
+        )
+        .where(Message.group_id.in_(group_ids), or_(Message.disappearing_at.is_(None), Message.disappearing_at > now))
+        .subquery()
+    )
+    latest = db.execute(
+        select(Message, User.first_name)
+        .join(ranked, ranked.c.id == Message.id)
+        .join(User, User.id == Message.sender_id)
+        .where(ranked.c.rn == 1)
+    ).all()
+
+    unread = dict(db.execute(
+        select(Notification.group_id, func.count(Notification.id))
+        .where(
+            Notification.user_id == user.id,
+            Notification.group_id.in_(group_ids),
+            Notification.notification_type.in_(["message", "mention"]),
+            Notification.read_at.is_(None),
+        )
+        .group_by(Notification.group_id)
+    ).all())
+
+    summaries: dict[int, InboxSummaryItem] = {
+        gid: InboxSummaryItem(group_id=gid, unread_count=int(unread.get(gid, 0))) for gid in group_ids
+    }
+    for message, first_name in latest:
+        summaries[message.group_id].last_message = InboxLastMessage(
+            id=message.id,
+            preview=message_preview(message),
+            sender_name="Anonymous" if message.is_anonymous else first_name,
+            is_own=message.sender_id == user.id,
+            created_at=message.created_at,
+        )
+    return list(summaries.values())
 
 
 @router.get("", response_model=list[GroupResponse])

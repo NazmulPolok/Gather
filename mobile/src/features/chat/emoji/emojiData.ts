@@ -1,0 +1,63 @@
+// Emoji are user content, so they are allowed here (see eslint.config.js).
+export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
+
+export const EMOJI_GROUPS: readonly { title: string; emoji: readonly string[] }[] = [
+  {
+    title: 'Smileys',
+    emoji: [
+      '😀',
+      '😃',
+      '😄',
+      '😁',
+      '😆',
+      '😅',
+      '😂',
+      '🙂',
+      '😉',
+      '😊',
+      '😍',
+      '😘',
+      '😋',
+      '😎',
+      '🤔',
+      '😐',
+      '😴',
+      '😭',
+      '😡',
+      '🥳',
+      '🤯',
+      '😱',
+      '🙄',
+      '😇',
+    ],
+  },
+  {
+    title: 'Gestures',
+    emoji: ['👍', '👎', '👏', '🙌', '🙏', '👋', '✌️', '🤞', '👌', '💪', '🤝', '👀'],
+  },
+  {
+    title: 'Hearts and symbols',
+    emoji: [
+      '❤️',
+      '🧡',
+      '💛',
+      '💚',
+      '💙',
+      '💜',
+      '🖤',
+      '💔',
+      '🔥',
+      '✨',
+      '🎉',
+      '💯',
+      '✅',
+      '❌',
+      '⭐',
+      '🎁',
+    ],
+  },
+  {
+    title: 'Things',
+    emoji: ['☕', '🍕', '🎵', '📷', '💡', '📌', '🚀', '🌍', '⚽', '🎮', '🏠', '🚗'],
+  },
+];

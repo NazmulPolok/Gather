@@ -1,6 +1,7 @@
 import asyncio
 from typing import Any
 from fastapi import WebSocket
+from starlette.websockets import WebSocketState
 
 
 class ConnectionManager:
@@ -13,7 +14,8 @@ class ConnectionManager:
         self._loop: asyncio.AbstractEventLoop | None = None
 
     async def connect(self, websocket: WebSocket, group_id: int, user_info: dict[str, Any]):
-        await websocket.accept()
+        if websocket.application_state == WebSocketState.CONNECTING:
+            await websocket.accept()  # already accepted when authenticating by first message
         self._loop = asyncio.get_running_loop()
         if group_id not in self._rooms:
             self._rooms[group_id] = {}
@@ -120,7 +122,8 @@ class UserChannels:
         self._loop: asyncio.AbstractEventLoop | None = None
 
     async def connect(self, websocket: WebSocket, user_id: int) -> None:
-        await websocket.accept()
+        if websocket.application_state == WebSocketState.CONNECTING:
+            await websocket.accept()  # already accepted when authenticating by first message
         self._loop = asyncio.get_running_loop()
         self._sockets.setdefault(user_id, set()).add(websocket)
 
