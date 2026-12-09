@@ -1,4 +1,7 @@
 import { Image } from 'expo-image';
+import { absoluteMediaUrl } from '@/api/media';
+import { formatBytes } from './uploadRules';
+import { VoiceBubbleBody } from './VoiceBubbleBody';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,7 +11,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Text } from '@/components/ui/Text';
 import { formatClock } from '@/lib/time';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radii, spacing } from '@/theme/tokens';
+import { radii, sizes, spacing } from '@/theme/tokens';
 
 import { summarizeReactions } from './messageMerge';
 import { parseProductShare } from './productMarker';
@@ -61,6 +64,10 @@ function MessageBubbleBase({
   showSender,
   onLongPress,
   onRetry,
+  onOpenImage,
+  onOpenVideo,
+  onOpenFile,
+  onCancelUpload,
 }: {
   message: Message;
   startsRun: boolean;
@@ -69,6 +76,10 @@ function MessageBubbleBase({
   showSender: boolean;
   onLongPress: (m: Message) => void;
   onRetry: (m: Message) => void;
+  onOpenImage: (m: Message) => void;
+  onOpenVideo: (m: Message) => void;
+  onOpenFile: (m: Message) => void;
+  onCancelUpload: (m: Message) => void;
 }) {
   const { colors } = useTheme();
   const mine = message.mine;
@@ -132,13 +143,96 @@ function MessageBubbleBase({
             </Text>
           ) : null}
           <ReplyPreview message={message} mine={mine} />
-          {message.imageUrl ? (
-            <Image
-              source={{ uri: message.imageUrl }}
-              style={styles.image}
-              contentFit="cover"
-              accessibilityLabel="Photo"
+          {message.imageUrl || message.localUri ? (
+            <Pressable
+              accessibilityRole="imagebutton"
+              accessibilityLabel="Photo. Opens full screen"
+              onPress={() => onOpenImage(message)}
+              onLongPress={() => onLongPress(message)}
+            >
+              <Image
+                source={{ uri: absoluteMediaUrl(message.imageUrl) ?? message.localUri }}
+                style={styles.image}
+                contentFit="cover"
+                recyclingKey={String(message.id)}
+              />
+            </Pressable>
+          ) : null}
+          {message.messageType === 'video' && message.fileUrl ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Play video ${message.fileName ?? ''}`}
+              onPress={() => onOpenVideo(message)}
+              onLongPress={() => onLongPress(message)}
+              style={[styles.videoTile, { backgroundColor: colors.neutralTint }]}
+            >
+              <Icon name="play" size={40} color={colors.primary} />
+              <Text variant="caption" tone="muted" numberOfLines={1}>
+                {message.fileName ?? 'Video'}
+              </Text>
+            </Pressable>
+          ) : null}
+          {message.messageType === 'voice' && message.fileUrl ? (
+            <VoiceBubbleBody
+              path={message.fileUrl}
+              durationSeconds={message.voiceDuration}
+              tone={textTone}
+              accent={mine ? colors.onPrimary : colors.primary}
             />
+          ) : null}
+          {message.messageType === 'file' && message.fileUrl ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`File ${message.fileName ?? ''}. Opens share sheet`}
+              onPress={() => onOpenFile(message)}
+              onLongPress={() => onLongPress(message)}
+              style={styles.fileRow}
+            >
+              <Icon
+                name="file"
+                color={mine ? colors.onPrimary : colors.primary}
+                size={sizes.iconLg}
+              />
+              <View style={styles.flex}>
+                <Text tone={textTone} numberOfLines={2} weight="medium">
+                  {message.fileName ?? 'File'}
+                </Text>
+                {message.fileSize ? (
+                  <Text variant="caption" tone={mine ? 'onPrimary' : 'muted'}>
+                    {formatBytes(message.fileSize)}
+                  </Text>
+                ) : null}
+              </View>
+            </Pressable>
+          ) : null}
+          {message.uploadProgress !== undefined &&
+          message.status === 'sending' &&
+          !message.queued ? (
+            <View style={styles.progressRow}>
+              <View style={[styles.progressTrack, { backgroundColor: colors.line }]}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: `${Math.round(message.uploadProgress * 100)}%`,
+                      backgroundColor: mine ? colors.onPrimary : colors.primary,
+                    },
+                  ]}
+                />
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel upload"
+                hitSlop={12}
+                onPress={() => onCancelUpload(message)}
+              >
+                <Icon
+                  name="close"
+                  size={sizes.iconSm}
+                  color={mine ? colors.onPrimary : colors.ink}
+                />
+              </Pressable>
+            </View>
           ) : null}
           {product ? (
             <View style={styles.product}>
@@ -186,6 +280,23 @@ function MessageBubbleBase({
             ))}
           </View>
         ) : null}
+        {message.queued ? (
+          <View style={styles.queued}>
+            <Text variant="caption" tone="muted" style={styles.flex}>
+              Waiting for network
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel sending this message"
+              hitSlop={12}
+              onPress={() => onCancelUpload(message)}
+            >
+              <Text variant="caption" tone="danger" weight="semibold">
+                Cancel
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
         {message.status === 'failed' ? (
           <Text variant="caption" tone="danger" style={styles.sender}>
             Not sent. Tap to retry.
@@ -204,6 +315,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     alignItems: 'flex-end',
     gap: spacing.xs,
+  },
+  flex: { flex: 1 },
+  videoTile: {
+    width: 220,
+    height: 120,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  fileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 180 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 160 },
+  progressTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3 },
+  queued: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.sm,
   },
   rowMine: { justifyContent: 'flex-end' },
   rowOther: { justifyContent: 'flex-start' },

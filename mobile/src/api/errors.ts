@@ -1,6 +1,6 @@
 export type FieldErrors = Record<string, string>;
 
-export type ApiErrorCode = 'network' | 'timeout' | 'http';
+export type ApiErrorCode = 'network' | 'timeout' | 'http' | 'aborted';
 
 /** Normalized failure from the backend or the network. Never contains tokens or request bodies. */
 export class ApiError extends Error {

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { Member, Role } from '@/features/chat/adminRules';
+
 import type { DeliveryStatus, Group, InboxSummary, Message, UserSearchResult } from './types/chat';
 
 const nullableString = z.string().nullable().optional();
@@ -206,5 +208,36 @@ export function mapUserSearch(raw: unknown): UserSearchResult[] {
       lastName: u.last_name,
       avatarUrl: u.avatar_url ?? null,
       friendStatus: u.friend_status,
+    }));
+}
+
+const memberSchema = z.object({
+  user_id: z.number(),
+  first_name: z.string(),
+  last_name: z.string(),
+  username: z.string(),
+  avatar_url: nullableString,
+  role: z.string().default('member'),
+  status: z.string().default('active'),
+  nickname: nullableString,
+  is_online: z.boolean().default(false),
+});
+
+const ROLES: readonly Role[] = ['admin', 'moderator', 'contributor', 'member'];
+
+export function mapMembers(raw: unknown): Member[] {
+  return z
+    .array(memberSchema)
+    .parse(raw)
+    .map((m) => ({
+      userId: m.user_id,
+      firstName: m.first_name,
+      lastName: m.last_name,
+      username: m.username,
+      avatarUrl: m.avatar_url ?? null,
+      role: ROLES.find((r) => r === m.role) ?? 'member',
+      status: m.status === 'pending' ? 'pending' : 'active',
+      nickname: m.nickname ?? null,
+      isOnline: m.is_online,
     }));
 }

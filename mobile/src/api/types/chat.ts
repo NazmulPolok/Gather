@@ -80,6 +80,12 @@ export type Message = {
   status: DeliveryStatus;
   /** True for messages this device sent (resolved by sender id or `clientMsgId`). */
   mine: boolean;
+  /** Device-only: upload progress 0..1 while an attachment is being sent. */
+  uploadProgress?: number;
+  /** Device-only: local preview for a pending image. Never sent to the server. */
+  localUri?: string;
+  /** Device-only: waiting in the offline outbox. */
+  queued?: boolean;
 };
 
 export type SendMessageInput = {
@@ -96,4 +102,24 @@ export type UserSearchResult = {
   lastName: string;
   avatarUrl: string | null;
   friendStatus: string;
+};
+
+export type AttachmentUpload = {
+  fileUrl: string;
+  fileName: string;
+  fileSize: number;
+  fileType: string;
+};
+
+export type SendAttachmentInput = {
+  clientMsgId: string;
+  messageType: 'image' | 'video' | 'voice' | 'file';
+  imageUrl?: string | null;
+  fileUrl?: string | null;
+  fileName?: string | null;
+  fileSize?: number | null;
+  fileType?: string | null;
+  voiceDuration?: number | null;
+  body?: string | null;
+  replyToId?: number | null;
 };

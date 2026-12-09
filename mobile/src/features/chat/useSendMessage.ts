@@ -18,6 +18,7 @@ import {
   toggleReaction,
   updateMessage,
 } from './messageMerge';
+import { dequeue, enqueue } from './outbox';
 import { updateConversation, type ConversationData } from './queries';
 
 const RATE_LIMIT_COPY = "You're sending messages too fast. Wait a moment and try again.";
@@ -53,6 +54,25 @@ export function useMessageActions(groupId: number) {
         update((list) => confirmSent(list, clientMsgId, saved));
         void queryClient.invalidateQueries({ queryKey: queryKeys.inbox });
       } catch (e) {
+        if (isApiError(e) && e.isNetwork) {
+          // Offline: keep the text in the persistent outbox; it is sent in order when the network returns.
+          const saved = enqueue({
+            clientMsgId,
+            groupId,
+            body: pending.body,
+            replyToId: pending.replyToId,
+            isAnonymous: pending.isAnonymous,
+            createdAt: pending.createdAt,
+          });
+          if (saved) {
+            update((list) =>
+              updateMessage(markByClientId(list, clientMsgId, 'sending'), pending.id, {
+                queued: true,
+              }),
+            );
+            return;
+          }
+        }
         update((list) => markByClientId(list, clientMsgId, 'failed'));
         failureToast(e);
       }
@@ -89,6 +109,7 @@ export function useMessageActions(groupId: number) {
     async (message: Message) => {
       const key = queryKeys.messages(groupId);
       if (isPending(message)) {
+        if (message.clientMsgId) dequeue(message.clientMsgId);
         update((list) => removeMessage(list, message.id));
         return;
       }

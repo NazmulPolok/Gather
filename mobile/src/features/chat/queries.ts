@@ -67,3 +67,19 @@ export function useConversation(groupId: number) {
 
   return { ...query, loadOlder };
 }
+
+export function useMembers(groupId: number, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.members(groupId),
+    queryFn: () => chatApi.members(groupId),
+    enabled,
+  });
+}
+
+export function useFriendStatus(userId: number | null) {
+  return useQuery({
+    queryKey: queryKeys.friendStatus(userId ?? 0),
+    queryFn: () => chatApi.friendStatus(userId ?? 0),
+    enabled: userId !== null,
+  });
+}

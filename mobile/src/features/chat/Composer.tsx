@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radii, sizes, spacing } from '@/theme/tokens';
 
 import { loadDraft, saveDraft } from './drafts';
+import { VoiceRecorderButton } from './VoiceRecorder';
 import { EMOJI_GROUPS } from './emoji/emojiData';
 
 const MAX_LENGTH = 4000;
@@ -20,16 +21,21 @@ export function Composer({
   onCancelReply,
   onSend,
   onTyping,
+  onAttach,
+  onVoice,
 }: {
   groupId: number;
   replyTo: Message | null;
   onCancelReply: () => void;
   onSend: (text: string) => void;
   onTyping: (typing: boolean) => void;
+  onAttach: () => void;
+  onVoice: (file: { uri: string; durationSeconds: number }) => void;
 }) {
   const { colors } = useTheme();
   const [text, setText] = useState(() => loadDraft(groupId));
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [recording, setRecording] = useState(false);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTyping = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -86,27 +92,30 @@ export function Composer({
         </View>
       ) : null}
       <View style={styles.row}>
-        <IconButton icon="smile" label="Emoji" onPress={() => setEmojiOpen(true)} />
-        <TextInput
-          value={text}
-          onChangeText={change}
-          placeholder="Message"
-          placeholderTextColor={colors.muted}
-          multiline
-          maxLength={MAX_LENGTH}
-          accessibilityLabel="Message"
-          style={[
-            styles.input,
-            { color: colors.ink, backgroundColor: colors.surface, borderColor: colors.line },
-          ]}
-        />
-        <IconButton
-          icon="send"
-          label="Send message"
-          tone="primary"
-          disabled={!canSend}
-          onPress={send}
-        />
+        {recording ? null : (
+          <>
+            <IconButton icon="plus" label="Attach" onPress={onAttach} />
+            <IconButton icon="smile" label="Emoji" onPress={() => setEmojiOpen(true)} />
+            <TextInput
+              value={text}
+              onChangeText={change}
+              placeholder="Message"
+              placeholderTextColor={colors.muted}
+              multiline
+              maxLength={MAX_LENGTH}
+              accessibilityLabel="Message"
+              style={[
+                styles.input,
+                { color: colors.ink, backgroundColor: colors.surface, borderColor: colors.line },
+              ]}
+            />
+          </>
+        )}
+        {canSend && !recording ? (
+          <IconButton icon="send" label="Send message" tone="primary" onPress={send} />
+        ) : (
+          <VoiceRecorderButton onActiveChange={setRecording} onRecorded={(f) => onVoice(f)} />
+        )}
       </View>
       <Sheet visible={emojiOpen} onClose={() => setEmojiOpen(false)} title="Emoji">
         <View style={styles.emojiBody}>

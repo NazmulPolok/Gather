@@ -3,15 +3,19 @@ import {
   mapGroups,
   mapInboxSummaries,
   mapMessage,
+  mapMembers,
   mapMessages,
   mapUserSearch,
 } from '../chatMappers';
+import { parseForwardResult } from '@/features/chat/forward';
+import type { Member, Role } from '@/features/chat/adminRules';
 import type { HttpClient } from '../http';
 import type {
   Group,
   InboxSummary,
   JoinPolicy,
   Message,
+  SendAttachmentInput,
   SendMessageInput,
   UserSearchResult,
 } from '../types/chat';
@@ -61,6 +65,88 @@ export function createChatApi(http: HttpClient, selfId: () => number) {
         }),
         selfId(),
       ),
+
+    sendAttachment: async (groupId: number, input: SendAttachmentInput): Promise<Message> =>
+      mapMessage(
+        await http.request(`/api/groups/${groupId}/messages`, {
+          method: 'POST',
+          body: {
+            message_type: input.messageType,
+            client_msg_id: input.clientMsgId,
+            body: input.body ?? null,
+            image_url: input.imageUrl ?? null,
+            file_url: input.fileUrl ?? null,
+            file_name: input.fileName ?? null,
+            file_size: input.fileSize ?? null,
+            file_type: input.fileType ?? null,
+            voice_duration: input.voiceDuration ?? null,
+            reply_to_id: input.replyToId ?? null,
+          },
+        }),
+        selfId(),
+      ),
+
+    forward: async (groupId: number, messageId: number, targetGroupIds: number[]) =>
+      parseForwardResult(
+        await http.request(`/api/groups/${groupId}/messages/${messageId}/forward`, {
+          method: 'POST',
+          body: { target_group_ids: targetGroupIds },
+        }),
+      ),
+
+    pin: (groupId: number, messageId: number) =>
+      http.request<unknown>(`/api/groups/${groupId}/messages/${messageId}/pin`, { method: 'POST' }),
+
+    unpin: (groupId: number, messageId: number) =>
+      http.request<unknown>(`/api/groups/${groupId}/messages/${messageId}/pin`, {
+        method: 'DELETE',
+      }),
+
+    setDisappearing: (groupId: number, seconds: number) =>
+      http.request<unknown>(`/api/groups/${groupId}/disappearing?timer_seconds=${seconds}`, {
+        method: 'PATCH',
+      }),
+
+    updateGroup: async (
+      groupId: number,
+      patch: { name?: string; joinPolicy?: JoinPolicy },
+    ): Promise<Group> =>
+      mapGroup(
+        await http.request(`/api/groups/${groupId}`, {
+          method: 'PATCH',
+          body: { name: patch.name, join_policy: patch.joinPolicy },
+        }),
+      ),
+
+    removeGroupAvatar: async (groupId: number): Promise<Group> =>
+      mapGroup(await http.request(`/api/groups/${groupId}/avatar`, { method: 'DELETE' })),
+
+    members: async (groupId: number): Promise<Member[]> =>
+      mapMembers(await http.request(`/api/groups/${groupId}/members`)),
+
+    approveMember: (groupId: number, userId: number) =>
+      http.request<unknown>(`/api/groups/${groupId}/members/${userId}/approve`, { method: 'POST' }),
+
+    removeMember: (groupId: number, userId: number) =>
+      http.request<unknown>(`/api/groups/${groupId}/members/${userId}`, { method: 'DELETE' }),
+
+    setRole: (groupId: number, userId: number, role: Role) =>
+      http.request<unknown>(`/api/groups/${groupId}/members/${userId}/role`, {
+        method: 'PATCH',
+        body: { role },
+      }),
+
+    leave: (groupId: number) =>
+      http.request<{ status: string }>(`/api/groups/${groupId}/leave`, { method: 'DELETE' }),
+
+    friendStatus: (userId: number) =>
+      http.request<{ status: string }>(`/api/friends/status/${userId}`),
+
+    block: (userId: number) =>
+      http.request<unknown>(`/api/friends/block/${userId}`, { method: 'POST' }),
+
+    unblock: (userId: number) =>
+      http.request<unknown>(`/api/friends/unblock/${userId}`, { method: 'POST' }),
 
     deleteMessage: (groupId: number, messageId: number) =>
       http.request<{ status: string }>(`/api/groups/${groupId}/messages/${messageId}`, {

@@ -47,6 +47,25 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-router',
     'expo-secure-store',
     [
+      'expo-audio',
+      { microphonePermission: 'Gather uses the microphone only while you record a voice note.' },
+    ],
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'Gather needs your photos so you can send them in chats.',
+        cameraPermission: 'Gather needs the camera so you can take photos to send.',
+      },
+    ],
+    [
+      'expo-media-library',
+      {
+        savePhotosPermission: 'Gather saves photos and videos to your gallery when you ask it to.',
+      },
+    ],
+    'expo-video',
+    'expo-sharing',
+    [
       'expo-splash-screen',
       { backgroundColor: '#2563eb', image: './assets/images/splash-icon.png', imageWidth: 76 },
     ],

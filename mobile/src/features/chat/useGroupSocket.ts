@@ -127,6 +127,12 @@ export function useGroupSocket(groupId: number, direct: boolean): GroupSocketSta
             updateConversation(queryClient, groupId, (list) =>
               applyMessageEvent(list, messageEvent, { selfId: selfId(), direct }),
             );
+            if (
+              messageEvent.type === 'message_pinned' ||
+              messageEvent.type === 'message_unpinned'
+            ) {
+              void queryClient.invalidateQueries({ queryKey: queryKeys.groups });
+            }
             if (messageEvent.type === 'new_message') {
               void queryClient.invalidateQueries({ queryKey: queryKeys.inbox });
               clearTyping(messageEvent.message.senderName);
