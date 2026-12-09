@@ -60,6 +60,18 @@ export default function ProfileScreen() {
           onPress={() => router.push('/friends')}
         />
         <ListRow
+          title="Saved posts"
+          leading={<IconTile name="bookmark" size={36} />}
+          chevron
+          onPress={() => router.push('/saved')}
+        />
+        <ListRow
+          title="Spaces"
+          leading={<IconTile name="globe" size={36} />}
+          chevron
+          onPress={() => router.push('/spaces')}
+        />
+        <ListRow
           title="Settings"
           leading={<IconTile name="settings" size={36} />}
           chevron

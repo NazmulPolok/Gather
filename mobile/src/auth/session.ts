@@ -1,6 +1,7 @@
 import { AppState } from 'react-native';
 
 import { createAuthApi } from '@/api/endpoints/auth';
+import { createFeedApi } from '@/api/endpoints/feed';
 import { createSocialApi } from '@/api/endpoints/social';
 import { createChatApi } from '@/api/endpoints/chat';
 import { isApiError } from '@/api/errors';
@@ -42,6 +43,7 @@ export const http = createHttpClient({
 });
 
 export const authApi = createAuthApi(http);
+export const feedApi = createFeedApi(http);
 export const socialApi = createSocialApi(http);
 export const chatApi = createChatApi(http, () => useSessionStore.getState().user?.id ?? 0);
 

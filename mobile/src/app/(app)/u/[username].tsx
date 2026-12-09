@@ -16,6 +16,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
 import { useToast } from '@/components/ui/Toast';
 import { useFriendStatus } from '@/features/chat/queries';
+import { PostCard } from '@/features/feed/PostCard';
+import { useUserPosts } from '@/features/feed/queries';
 import { PersonRow } from '@/features/social/PersonRow';
 import { ProfileHeader } from '@/features/social/ProfileHeader';
 import { useFriendAction, useProfile, useUserFriends } from '@/features/social/queries';
@@ -45,6 +47,7 @@ function ProfileContent({ username }: { username: string }) {
   const friends = useUserFriends(username);
   const act = useFriendAction();
   const [tab, setTab] = useState<Tab>('posts');
+  const posts = useUserPosts(username);
   const [confirm, setConfirm] = useState<'block' | 'unfriend' | null>(null);
   const [opening, setOpening] = useState(false);
 
@@ -162,17 +165,19 @@ function ProfileContent({ username }: { username: string }) {
             <SegmentedControl segments={TABS} value={tab} onChange={setTab} />
           </View>
           {tab === 'posts' ? (
-            <EmptyState
-              icon="news"
-              title={
-                profile.data.postCount > 0 ? `${profile.data.postCount} posts` : 'No posts yet'
-              }
-              message={
-                profile.data.postCount > 0
-                  ? 'Post lists arrive with the news feed update.'
-                  : undefined
-              }
-            />
+            posts.isError ? (
+              <Text tone="muted" style={styles.note}>
+                {userMessage(posts.error)}
+              </Text>
+            ) : (posts.data ?? []).length === 0 && !posts.isPending ? (
+              <EmptyState
+                icon="news"
+                title="No posts yet"
+                message="Posts you are allowed to see appear here."
+              />
+            ) : (
+              (posts.data ?? []).map((p) => <PostCard key={p.id} post={p} />)
+            )
           ) : friends.isError ? (
             <Text tone="muted" style={styles.note}>
               {userMessage(friends.error)}

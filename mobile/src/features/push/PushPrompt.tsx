@@ -58,8 +58,8 @@ export function PushPrompt() {
         <View style={styles.sheet}>
           <Text tone="muted">
             Gather sends a notification for new messages, friend requests and group join requests.
-            You can mute any chat, hide message previews, or turn notifications off in your phone&apos;s
-            settings at any time.
+            You can mute any chat, hide message previews, or turn notifications off in your
+            phone&apos;s settings at any time.
           </Text>
           <Button
             label="Continue"
