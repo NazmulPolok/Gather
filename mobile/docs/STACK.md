@@ -17,3 +17,17 @@
 | prettier, eslint-config-prettier | Formatting | 1 |
 
 Removed from the template as unused: web support, `@expo/ui`, `expo-glass-effect`, `expo-symbols`, `expo-web-browser`.
+
+## Phase 2 additions
+
+| Package | Purpose |
+|---|---|
+| expo-image | Disk-cached images (Avatar, Lightbox) |
+| expo-haptics | Light haptics on primary actions |
+| expo-font, @expo-google-fonts/manrope | Manrope headings; splash held until loaded |
+| lucide-react-native | Outline vector icons (1.75 stroke) |
+| jest, jest-expo, @types/jest, @testing-library/react-native, test-renderer | Unit and component tests (dev) |
+
+Deliberately not added yet (no component needs them): `@gorhom/bottom-sheet` (own `Sheet` on `Modal` plus Reanimated, fewer native-version risks), `expo-blur`, `expo-linear-gradient`, `@shopify/flash-list` (Phase 4).
+
+Test setup notes: TypeScript 6 does not auto-include `@types/*`, so `tsconfig.json` sets `"types": ["jest"]`. Jest uses the Reanimated resolver, an in-memory MMKV stand-in, and the CommonJS build of lucide.

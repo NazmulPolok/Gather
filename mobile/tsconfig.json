@@ -11,7 +11,10 @@
       ]
     },
     "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true
+    "noImplicitOverride": true,
+    "types": [
+      "jest"
+    ]
   },
   "include": [
     "**/*.ts",
