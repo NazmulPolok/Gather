@@ -1077,3 +1077,23 @@ These entries summarize prior work and requests gathered before this maintenance
 - **Files changed:** `frontend/src/feed/NewsFeed.tsx`, `frontend/src/styles/ui.css`.
 - **Commands/results:** `npx tsc --noEmit`: 0 errors; `npx vite build`: success.
 - **Git:** `main`; not committed.
+
+### 2026-12-09: Review of MOBILE_MASTER_PROMPT.md
+
+- **Request:** Read `MOBILE_MASTER_PROMPT.md` fully and give a review.
+- **Done:** Read all 743 lines and gave a review in chat. No code or prompt text changed.
+- **Not completed / remaining:** The prompt's claims about the repo (router names, Alembic head `0022_user_token_version`, 69 tests, endpoint paths) were not checked against the code.
+- **Files changed:** `CODEX.md` only.
+- **Commands/results:** Read-only.
+- **Git:** `main`; not committed.
+
+### 2026-12-09: Mobile Phase 1: Discovery, environment and scaffold
+
+- **Request:** Start the mobile plan from Phase 1 and fix the problems found in the review of `MOBILE_MASTER_PROMPT.md`.
+- **Implemented:** Revised the master prompt (v1.0 cut line: Phases 1-7; Watch v1.1 and Shop v1.2; account deletion moved to Phase 6; WebSocket first-message auth in Phase 4; token refresh in Phase 3; rule conflicts reconciled; measurable performance targets; emoji-lint exclusions; correct WebSocket paths). Created branch `feat/mobile-app` (approved). Scaffolded `mobile/` (Expo SDK 58, Expo Router in `src/app`, strict TypeScript with `noUncheckedIndexedAccess`, `app.config.ts` with `APP_VARIANT`, `eas.json`, Zod-validated `src/config/env.ts`, ESLint/Prettier, temporary `/health` connectivity screen). Wrote `mobile/docs/API_CONTRACT.md` (generated from `app.openapi()`, 135 paths), `PORTING_MAP.md`, `ENVIRONMENT.md`, `STACK.md`, `mobile/README.md`, `scripts/check-env.mjs`.
+- **Key findings:** access token lasts 30 minutes with no refresh endpoint; no account-deletion endpoint; no username-availability endpoint; no push-token endpoints; calls are signaling only; WebSocket paths are `/api/ws` and `/api/groups/{id}/ws` (not `/live`); Watch subscriptions, history, later and playlists are backend-backed; shop staff/themes/apps/plan and stories are localStorage-only.
+- **Not completed / blocked:** No device or emulator run: JDK 17, Android SDK/adb, emulator and EAS CLI are not installed (human step, see `mobile/docs/ENVIRONMENT.md`). Docker daemon was not running, so the backend was not started, `/health` was not called, and the contract was not checked against a live `/openapi.json`. Backend tests were not run (backend untouched). Placeholder app identifier `com.example.gather` and the default template icon/splash are still in place.
+- **Files added / changed:** `MOBILE_MASTER_PROMPT.md`, `CODEX.md`, all of `mobile/` (new).
+- **Commands / tests and results:** `npx tsc --noEmit` 0 errors; `npx expo lint` clean; `npx expo-doctor` 20/20 after `expo install --fix`; `npx expo export --platform android` bundled successfully (3.1 MB Hermes bytecode); `node scripts/check-env.mjs` fails on java, adb, emulator, eas, ANDROID_HOME (expected); prettier check passes.
+- **Git state:** branch `feat/mobile-app`; nothing committed.
+- **Assumptions / decisions / follow-ups:** Kept the template's `src/app` route folder. Dropped web support and unused template packages. Node 26 works with SDK 58 but an LTS is safer for CI. Next: user installs the Android toolchain, then run the app and the QA script; then reply "Proceed to Phase 2".
