@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type Ref, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Icon } from '@/components/icons/Icon';
@@ -6,6 +6,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radii, sizes, spacing } from '@/theme/tokens';
 
 import { Text } from './Text';
+
+/** Handle to the underlying input (call `.focus()` to chain fields). */
+export type TextFieldHandle = ComponentRef<typeof TextInput>;
 
 export type TextFieldProps = Omit<TextInputProps, 'style' | 'placeholderTextColor'> & {
   label: string;
@@ -19,6 +22,8 @@ export type TextFieldProps = Omit<TextInputProps, 'style' | 'placeholderTextColo
   clearable?: boolean;
   /** Adds a show/hide toggle; implies secureTextEntry. */
   password?: boolean;
+  /** Ref to the underlying input, for `returnKeyType="next"` focus chaining. */
+  inputRef?: Ref<TextFieldHandle>;
 };
 
 export function TextField({
@@ -33,6 +38,7 @@ export function TextField({
   value,
   onChangeText,
   editable = true,
+  inputRef,
   ...rest
 }: TextFieldProps) {
   const { colors } = useTheme();
@@ -70,6 +76,7 @@ export function TextField({
           </View>
         ) : null}
         <TextInput
+          ref={inputRef}
           accessibilityLabel={label}
           accessibilityState={{ disabled: !editable }}
           editable={editable}

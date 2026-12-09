@@ -6,6 +6,7 @@ export type KeyValueStorage = {
   setString(key: string, value: string): void;
   remove(key: string): void;
   clearAll(): void;
+  keys(): string[];
 };
 
 const mmkv = createMMKV({ id: 'gather' });
@@ -17,4 +18,5 @@ export const storage: KeyValueStorage = {
     mmkv.remove(key);
   },
   clearAll: () => mmkv.clearAll(),
+  keys: () => mmkv.getAllKeys(),
 };

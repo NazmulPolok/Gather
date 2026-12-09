@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     jwt_secret_key: str = "development-only-change-me"
     access_token_minutes: int = 30
+    # Absolute cap on a refreshed session: POST /api/auth/refresh stops working this long after sign-in.
+    session_max_days: int = 30
     frontend_origins: str = "http://localhost:5173"
 
     # Upload storage. Local disk by default; set S3_BUCKET + S3_PUBLIC_BASE_URL to use any

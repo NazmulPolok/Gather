@@ -1,12 +1,14 @@
 # API Contract (Gather backend)
 
-Source: `app.openapi()` generated from `backend/app` on 2026-12-09 (135 paths), cross-checked with `backend/app/routers/*.py` and `frontend/src/api/client.ts`. Regenerate before each phase that uses new endpoints. The Docker daemon was not running during Phase 1, so this was NOT checked against a live `GET /openapi.json`.
+Source: `app.openapi()` generated from `backend/app` on 2026-12-09, cross-checked with `backend/app/routers/*.py` and `frontend/src/api/client.ts`. In Phase 3 the auth endpoints and the path count (136, including `/api/auth/refresh`) were re-checked against a live `GET /openapi.json` from the running backend. Regenerate before each phase that uses new endpoints.
 
 ## Conventions
 
 - **Base URL:** `{API}`; all REST routes are under `/api` except `GET /health` and `GET /health/cache`. Uploaded files are served from relative `/uploads/...` URLs (convert with one helper).
 - **Auth:** `Authorization: Bearer <JWT>` (HS256). Claims: `sub`, `ver` (checked against `users.token_version`), `exp`.
-- **Token lifetime:** `access_token_minutes = 30` (`backend/app/core/config.py`). **There is no refresh endpoint.** The web app signs the user out on any 401 (`frontend/src/api/client.ts`). On mobile this would sign users out every 30 minutes. See "Findings" below; resolved with an additive backend change in Phase 3.
+- **Token lifetime:** `access_token_minutes = 30` (`backend/app/core/config.py`). The web app signs the user out on any 401 (`frontend/src/api/client.ts`). Phase 3 added `POST /api/auth/refresh` (below) so mobile sessions renew silently.
+- **Login identifier:** `POST /api/auth/login` accepts an **email only** (`LoginRequest.email: EmailStr`), not a username. Forgot-password accepts an email or a username.
+- **Sign-up limits:** names 1-50, username 3-24 `[A-Za-z0-9_]` (lowercased by the server), password 8-128 and not only spaces. Sign-up and login conflicts return 409 "That email address or username is already in use".
 - **Errors:** FastAPI `{"detail": string | [{loc, msg, type}]}`. 401 means expired or revoked token. 429 on rate-limited routes (messages, uploads, invite joins, friend requests, auth).
 - **Case:** responses are snake_case; the app maps to camelCase in `src/api/mappers.ts`.
 - **Pagination:** messages use `limit` and `before_id`; other lists are noted per endpoint (`limit`, cursor, or none).
@@ -23,13 +25,22 @@ Auth failure closes with code 1008. The group manager is in-process (single work
 
 ## Findings that change the plan
 
-1. **30-minute token with no refresh.** Phase 3 adds an additive `POST /api/auth/refresh` (valid, unexpired token in, fresh token out, same `ver`) plus silent renewal on the app side, or a longer mobile-only lifetime. Needs a design note and tests.
+1. **30-minute token with no refresh.** Fixed in Phase 3: `POST /api/auth/refresh` (see below).
 2. **No account-deletion endpoint** (confirmed: none under `auth` or `settings`). Phase 6 adds it.
 3. **No username-availability endpoint** (only `GET /api/watch/channels/check-handle` for channels). Sign-up shows server errors inline instead of a live check.
 4. **No push-token endpoints.** Phase 6 adds them.
 5. **Calls are signaling only** (`/api/e2ee/calls/*`, `incoming_call`, `call_signal`); no media path exists, so calls stay out of v1.
 6. **Sessions endpoints exist** (`/api/user/sessions*`) but per-device termination is not honest per project rules; only `logout-others` is used.
 7. Alembic head is `0022_user_token_version`; the backend test suite has 52 tests by `def test_` count (the prompt's "69" is likely a parametrized count; re-run `pytest` to confirm).
+
+## Token refresh (added in Phase 3)
+
+`POST /api/auth/refresh`, Bearer required, no body, returns `TokenResponse` (fresh token, same `ver`, same user).
+
+- Rejects (401) expired tokens, revoked tokens (`token_version` bumped by password reset or "sign out of other devices"), and sessions older than `session_max_days` (default 30) since the original sign-in. The sign-in time travels in a new `auth` claim, so refreshing can never extend a session beyond the cap. Tokens issued before the claim existed fall back to `iat`, then to `exp` minus the token lifetime.
+- Rate limited per user: 20 per 60 seconds (429 with `Retry-After`).
+- Mobile renews when fewer than 10 minutes remain, before an authenticated call and when the app returns to the foreground. Concurrent calls share one refresh. A 401 from refresh signs the user out; a network failure keeps the current token.
+- No migration: the change adds JWT claims only. Alembic head is still `0022_user_token_version`.
 
 ## REST endpoints
 
@@ -49,6 +60,7 @@ Auth failure closes with code 1008. The group manager is in-process (single work
 | POST | `/api/auth/login` | none | json:LoginRequest | - | 200 TokenResponse |
 | POST | `/api/auth/forgot-password/request-otp` | none | json:ForgotPasswordRequestOTP | - | 200 object |
 | POST | `/api/auth/forgot-password/verify-otp` | none | json:ForgotPasswordVerifyOTP | - | 200 TokenResponse |
+| POST | `/api/auth/refresh` | Bearer | - | - | 200 TokenResponse |
 | GET | `/api/auth/me` | Bearer | - | - | 200 UserResponse |
 | POST | `/api/auth/avatar` | Bearer | form-data:Body_upload_avatar_api_auth_avatar_post | - | 200 UserResponse |
 | DELETE | `/api/auth/avatar` | Bearer | - | - | 200 UserResponse |

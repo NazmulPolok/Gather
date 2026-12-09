@@ -9,6 +9,7 @@ jest.mock('react-native-mmkv', () => {
       set: (k: string, v: string) => void store.set(k, v),
       remove: (k: string) => store.delete(k),
       clearAll: () => store.clear(),
+      getAllKeys: () => [...store.keys()],
     }),
   };
 });

@@ -98,7 +98,7 @@ These rules apply in every phase. A phase that breaks any of them is not complet
 
 | Area | Mobile v1 decision |
 |---|---|
-| Auth: sign up (first/last name, unique username, email, password), sign in (email or username), sign out, forgot-password OTP | Build |
+| Auth: sign up (first/last name, unique username, email, password), sign in (email only: the backend login takes an email), sign out, forgot-password OTP (email or username) | Build |
 | Groups and direct chats, invite-code join, open/approval policies, member admin, notifications | Build |
 | Chat media: images, video, documents, voice notes; reply, forward, pin, reactions, disappearing timer, archive, mute, block | Build |
 | Friends, requests, recommendations, search, profiles, settings, theme | Build |
@@ -487,7 +487,7 @@ If the audit contradicts this document, follow the code, record the discrepancy 
 1. **HTTP client** per section 9 (timeout, `ApiError`, 401 handling, 429, GET retry). Port `api/client.ts` into modular `src/api/endpoints/*.ts` with typed request and response models and the snake_case to camelCase mappers. Add Zod schemas for auth and user payloads where drift risk is high. Add `absoluteMediaUrl()`.
 2. **Query setup.** `QueryClient` defaults (no retry on 4xx, sensible `staleTime`/`gcTime`), `focusManager` and `onlineManager` wiring, persistence to MMKV with a cache buster (app version plus user id), `queryKeys` factory.
 3. **Session.** `sessionStore` (Zustand) with the token in `expo-secure-store`, hydration while the splash is visible, `GET` current user, sign-out that clears caches and persisted data, and token replacement when the backend returns a fresh token. A 401 anywhere signs out and routes to sign-in.
-4. **Auth screens.** Sign in (email or username; verify with the backend), Sign up (first name, last name, username with live availability if an endpoint exists, email, password with strength hint, terms link), Forgot password (request code, enter code, set new password; show the 60-second resend cooldown, 10-minute expiry, and five-attempt limit honestly). React Hook Form plus Zod, correct `autoComplete`/`textContentType`, `returnKeyType` chaining, keyboard-safe layouts, inline field errors from the API.
+4. **Auth screens.** Sign in (email only; the backend `LoginRequest` takes an email, verified in Phase 3), Sign up (first name, last name, username with live availability if an endpoint exists, email, password with strength hint, terms link), Forgot password (request code, enter code, set new password; show the 60-second resend cooldown, 10-minute expiry, and five-attempt limit honestly). React Hook Form plus Zod, correct `autoComplete`/`textContentType`, `returnKeyType` chaining, keyboard-safe layouts, inline field errors from the API.
 5. **Navigation shell.** Expo Router groups `(auth)` and `(app)` with protected-route guarding. Bottom tabs: Feed, Chats, Watch, Shop, Profile (Feed is the default tab to match the web decision). Header actions on tabs: search and notifications bell with unread count (wired fully in Phase 6). Root `ErrorBoundary`, `+not-found`, offline banner, and deep-link scheme handling for `gather://` and the web path shapes `/feed`, `/u/<username>`, `/shop`.
 6. Optional biometric app lock (`expo-local-authentication`) behind a Settings toggle; off by default. Skip it if it threatens schedule; record the decision.
 7. Remove the Phase 1 connectivity screen.
@@ -496,6 +496,7 @@ If the audit contradicts this document, follow the code, record the discrepancy 
 **Backend changes (additive, design note first).** Phase 1 found a 30-minute access token (`access_token_minutes`) and no refresh endpoint, so a mobile session would end every 30 minutes. Add `POST /api/auth/refresh` (a valid, unexpired token returns a fresh token with the same `ver`; revoked or expired tokens get 401), with tests, and make the app renew silently before expiry and on foreground. Do not lengthen the web token lifetime without approval.
 
 **Acceptance criteria**
+- `POST /api/auth/refresh` works, is revoked by password reset and "sign out of other devices", and ends sessions after `session_max_days`.
 - Sign up, sign in, and sign out work end to end against the local backend on the emulator. Killing and relaunching the app restores the session.
 - Calling "sign out of all other devices" from the web causes the mobile app to return to sign-in on its next request.
 - The forgot-password flow works using the code delivered to Mailpit.

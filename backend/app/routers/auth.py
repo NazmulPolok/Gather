@@ -13,10 +13,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.storage import UPLOAD_ROOT, save_upload
-from app.core.dependencies import get_current_user
-from app.core.rate_limit import login_limit, otp_limit, signup_limit
+from fastapi.security import HTTPAuthorizationCredentials
+from app.core.dependencies import bearer_scheme, get_current_user
+from app.core.rate_limit import login_limit, otp_limit, refresh_limit, signup_limit
 from app.core.media import MAX_IMAGE_SIZE, read_upload_limited_sync, safe_delete_upload_file, validate_image_file
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import create_access_token, hash_password, session_started_at, verify_password
 from app.db.session import get_db
 from app.models.community import CommunityMember
 from app.models.friendship import Friendship
@@ -222,6 +223,22 @@ def verify_password_reset_otp(payload: ForgotPasswordVerifyOTP, db: Session = De
     db.refresh(user)
 
     return TokenResponse(access_token=create_access_token(user.id, user.token_version), user=user)
+
+
+@router.post("/refresh", response_model=TokenResponse, dependencies=[Depends(refresh_limit)])
+def refresh_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    user: User = Depends(get_current_user),
+) -> TokenResponse:
+    """Swap a still-valid token for a fresh one so an active session does not expire every few minutes.
+
+    Revoked (token_version bumped) or expired tokens are rejected by ``get_current_user``. The original
+    sign-in time is carried over, and the session ends ``session_max_days`` after it.
+    """
+    started = session_started_at(credentials.credentials) if credentials else None
+    if started is None or datetime.now(timezone.utc) - started > timedelta(days=settings.session_max_days):
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+    return TokenResponse(access_token=create_access_token(user.id, user.token_version, auth_time=started), user=user)
 
 
 @router.get("/me", response_model=UserResponse)

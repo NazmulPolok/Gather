@@ -9,5 +9,6 @@ module.exports = {
   },
   // Resolve Reanimated and Worklets to their JS (non-native) implementations.
   resolver: 'react-native-reanimated/jest/resolver',
+  setupFiles: ['<rootDir>/jest.env.ts'],
   setupFilesAfterEnv: ['<rootDir>/jest.setup.ts'],
 };

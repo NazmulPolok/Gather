@@ -31,3 +31,11 @@ Removed from the template as unused: web support, `@expo/ui`, `expo-glass-effect
 Deliberately not added yet (no component needs them): `@gorhom/bottom-sheet` (own `Sheet` on `Modal` plus Reanimated, fewer native-version risks), `expo-blur`, `expo-linear-gradient`, `@shopify/flash-list` (Phase 4).
 
 Test setup notes: TypeScript 6 does not auto-include `@types/*`, so `tsconfig.json` sets `"types": ["jest"]`. Jest uses the Reanimated resolver, an in-memory MMKV stand-in, and the CommonJS build of lucide.
+
+## Phase 3 additions
+
+| Package | Purpose |
+|---|---|
+| @tanstack/react-query-persist-client, @tanstack/query-sync-storage-persister | Persist opted-in queries (`meta.persist`) to MMKV, with an app-version cache buster |
+
+Architecture notes: routes stay thin; the HTTP client (`src/api/http.ts`) is created per `baseUrl`/`getToken` so tests inject `fetch`; session state is Zustand, server state is TanStack Query; all sign-out paths (button, 401, revoked token, failed validation) converge on one store transition that clears the query cache and MMKV (theme preference excluded).

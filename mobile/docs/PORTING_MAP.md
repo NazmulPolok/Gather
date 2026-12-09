@@ -4,8 +4,8 @@ Status: Phase 1 audit (2026-12-09). Evidence is from `frontend/src/*` and `backe
 
 | Web feature | Web file | Data source | Mobile decision | Phase | Notes |
 |---|---|---|---|---|---|
-| Sign up, sign in, sign out | `auth/AuthForm.tsx`, `api/client.ts` | Backend (`/api/auth/*`) | Port | 3 | Token expires in 30 min, no refresh: needs backend refresh (see API_CONTRACT) |
-| Forgot password OTP | `auth/*` | Backend | Port | 3 | 60 s resend, 10 min expiry, 5 attempts |
+| Sign up, sign in, sign out | `auth/AuthForm.tsx`, `api/client.ts` | Backend (`/api/auth/*`) | Port (done, Phase 3) | 3 | Sign-in is email only (backend `LoginRequest`). Token refresh added (`POST /api/auth/refresh`) |
+| Forgot password OTP | `auth/*` | Backend | Port (done, Phase 3) | 3 | Email or username; 60 s resend, 10 min expiry, 5 attempts; verified live against Mailpit |
 | Groups, direct chats, invite join, policies | `chat/ChatHome.tsx` | Backend | Port | 4-5 | Direct chat idempotent per pair |
 | Messages, reply, react, pin, forward, edit, delete | `chat/*` | Backend (`messages.py`) | Port | 4-5 | Edit exists (`PATCH .../messages/{id}`); include it |
 | Attachments, images, voice notes | `chat/*` | Backend (`upload-attachment`, `upload-image`) | Port | 5 | 25 MB / 15 MB limits |
