@@ -1,21 +1,20 @@
-// 7 Emotional Reactions Definition
+// Post reactions
 export type ReactionType = 'like' | 'love' | 'care' | 'haha' | 'wow' | 'sad' | 'angry'
 
 export interface ReactionDef {
   key: ReactionType
   label: string
-  emoji: string
   color: string
 }
 
 export const REACTIONS: ReactionDef[] = [
-  { key: 'like', label: 'Like', emoji: '👍', color: '#1877F2' },
-  { key: 'love', label: 'Love', emoji: '❤️', color: '#E41E3F' },
-  { key: 'care', label: 'Care', emoji: '🥰', color: '#F7B125' },
-  { key: 'haha', label: 'Haha', emoji: '😆', color: '#F7B125' },
-  { key: 'wow', label: 'Wow', emoji: '😮', color: '#F7B125' },
-  { key: 'sad', label: 'Sad', emoji: '😢', color: '#F7B125' },
-  { key: 'angry', label: 'Angry', emoji: '😡', color: '#E96630' },
+  { key: 'like', label: 'Like', color: '#1877F2' },
+  { key: 'love', label: 'Love', color: '#E41E3F' },
+  { key: 'care', label: 'Care', color: '#E9A21B' },
+  { key: 'haha', label: 'Haha', color: '#E9A21B' },
+  { key: 'wow', label: 'Wow', color: '#E9A21B' },
+  { key: 'sad', label: 'Sad', color: '#E9A21B' },
+  { key: 'angry', label: 'Angry', color: '#E96630' },
 ]
 
 // Composer Canvas Gradient Presets
@@ -31,25 +30,25 @@ export const CANVAS_GRADIENTS = [
   { id: 'candy', label: 'Candy', bg: 'linear-gradient(135deg, #fa709a 0%, #fee140 100%)', text: '#ffffff' },
 ]
 
-// Feelings & Activities List
+// Feelings & activities shown in the composer
 export const FEELINGS_LIST = [
-  { emoji: '😊', label: 'Happy' },
-  { emoji: '🚀', label: 'Excited' },
-  { emoji: '😴', label: 'Tired' },
-  { emoji: '😇', label: 'Blessed' },
-  { emoji: '🍕', label: 'Hungry' },
-  { emoji: '💡', label: 'Inspired' },
-  { emoji: '😎', label: 'Cool' },
-  { emoji: '🥳', label: 'Celebrating' },
+  { label: 'Happy' },
+  { label: 'Excited' },
+  { label: 'Tired' },
+  { label: 'Blessed' },
+  { label: 'Hungry' },
+  { label: 'Inspired' },
+  { label: 'Cool' },
+  { label: 'Celebrating' },
 ]
 
 export const ACTIVITIES_LIST = [
-  { emoji: '🎧', label: 'Listening to music' },
-  { emoji: '✈️', label: 'Traveling' },
-  { emoji: '📚', label: 'Studying' },
-  { emoji: '🎮', label: 'Gaming' },
-  { emoji: '☕', label: 'Having coffee' },
-  { emoji: '🏃', label: 'Working out' },
+  { label: 'Listening to music' },
+  { label: 'Traveling' },
+  { label: 'Studying' },
+  { label: 'Gaming' },
+  { label: 'Having coffee' },
+  { label: 'Working out' },
 ]
 
 // Story Item Interface

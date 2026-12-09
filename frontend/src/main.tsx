@@ -14,6 +14,7 @@ import './styles/watch-engine.css'
 import './styles/user-search.css'
 import './styles/settings.css'
 import './styles/chat-engine.css'
+import './styles/ui.css'
 // Imported after styles.css on purpose: Tailwind utilities must win over the legacy rules, as the old CDN build did.
 import './tailwind.css'
 

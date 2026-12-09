@@ -11,6 +11,9 @@ import { UserAvatar } from '../components/UserAvatar'
 import { IconClose, IconSearch, IconPlay, IconThumbUp, IconThumbDown, IconShare, IconDownload, IconBookmark, IconListPlus, IconDollar, IconBell, IconSettings, IconCheck, IconClock, IconFlame, IconRadioLive, IconShieldCheck, IconSparkles, IconUploadCloud, IconScissors, IconPin, IconSubtitles, IconFlag, IconFileText, IconServer, IconCopyright, IconAlertTriangle, IconArrowUp, IconArrowDown, IconEdit, IconCpu, IconPlus, IconTrash } from './icons'
 import { formatRelativeTime, formatViews } from './format'
 import { SAMPLE_SUBTITLES } from './subtitles'
+import BackButton from '../components/BackButton'
+import ReactionIcon from '../feed/ReactionIcon'
+import type { ReactionType } from '../feed/feedData'
 
 
 
@@ -173,12 +176,9 @@ export function WatchView({
   const [liveStreamTitle, setLiveStreamTitle] = useState('')
   const [liveIngestType, setLiveIngestType] = useState<'camera' | 'rtmp'>('camera')
   const [liveMessages, setLiveMessages] = useState<{ id: string; user: string; text: string; isSuper?: boolean; amount?: string }[]>([
-    { id: '1', user: 'TechExplorer', text: 'Stream quality is looking crystal clear! 🚀' },
-    { id: '2', user: 'CodeMaster', text: 'Welcome everyone to the live broadcast! 🎉' },
-    { id: '3', user: 'SarahDesigns', text: 'Sent $5.00 Super Chat!', isSuper: true, amount: '$5.00' },
   ])
   const [newLiveMessage, setNewLiveMessage] = useState('')
-  const [flyingEmojis, setFlyingEmojis] = useState<{ id: string; emoji: string; left: number }[]>([])
+  const [flyingEmojis, setFlyingEmojis] = useState<{ id: string; emoji: ReactionType; left: number }[]>([])
 
   // Creator Studio & Analytics (Feature 5.1, 5.2, 5.3 & Media Pipeline)
   const [studioTab, setStudioTab] = useState<'analytics' | 'content' | 'editor' | 'branding' | 'monetization' | 'security' | 'copyright' | 'pipeline' | 'delete'>('analytics')
@@ -522,7 +522,7 @@ export function WatchView({
         setActiveWatchPost(prev => prev ? { ...prev, title: editTitle.trim(), content: editContent.trim() } : null)
       }
       setEditingPost(null)
-      setNotice('Video metadata and settings updated successfully! 🎬')
+      setNotice('Video metadata and settings updated successfully.')
       setTimeout(() => setNotice(''), 3000)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update video')
@@ -661,7 +661,7 @@ export function WatchView({
         username: user.username,
         avatar_url: user.avatar_url,
       },
-      content: `[💲 Super Thanks $${superThanksAmount}] ${msg}`,
+      content: `[Super Thanks $${superThanksAmount}] ${msg}`,
       created_at: new Date().toISOString(),
     }
     setCommentsList(prev => [fakeComment, ...prev])
@@ -670,12 +670,12 @@ export function WatchView({
     }
     setIsSuperThanksOpen(false)
     setSuperThanksMessage('')
-    setNotice(`Thank you! Your $${superThanksAmount} Super Chat was sent! 🎉`)
+    setNotice(`Thank you! Your $${superThanksAmount} Super Chat was sent.`)
     setTimeout(() => setNotice(''), 4000)
   }
 
   // Live Broadcast Emoji reaction trigger (Feature 6.2)
-  const handleTriggerLiveEmoji = (emoji: string) => {
+  const handleTriggerLiveEmoji = (emoji: ReactionType) => {
     const id = Math.random().toString(36).substring(7)
     const left = Math.floor(Math.random() * 70) + 15
     setFlyingEmojis(prev => [...prev, { id, emoji, left }])
@@ -733,7 +733,7 @@ export function WatchView({
         source: 'watch',
       })
 
-      setNotice('Video successfully transcoded and published to your Channel and Watch feed! 🎬')
+      setNotice('Video successfully transcoded and published to your channel and Watch feed.')
       setTimeout(() => setNotice(''), 4000)
       setIsUploadVideoModal(false)
       setUploadStep(1)
@@ -809,7 +809,7 @@ export function WatchView({
                   onClick={() => setSearchQuery('')}
                   title="Clear search"
                 >
-                  ✕
+                  <IconClose size={14} />
                 </button>
               )}
 
@@ -843,13 +843,7 @@ export function WatchView({
         {/* Left: Brand & Navigation Mode Tabs */}
         <div className="yt-header-left watch-header-left">
           {activeWatchPost ? (
-            <button
-              type="button"
-              className="watch-back-to-feed-btn"
-              onClick={() => setActiveWatchPost(null)}
-            >
-              ← Back to Video Feed
-            </button>
+            <BackButton label="Back to Video Feed" onClick={() => setActiveWatchPost(null)} />
           ) : (
             <div className="yt-brand-logo watch-brand-logo" onClick={() => { setActiveTab('home'); setActiveWatchPost(null) }}>
               <div className="brand-mark watch-brand-mark">
@@ -1352,7 +1346,7 @@ export function WatchView({
                       onClick={() => setShowTranscript(false)}
                       title="Close transcript"
                     >
-                      ✕
+                      <IconClose size={14} />
                     </button>
                   </div>
                 </div>
@@ -1673,7 +1667,7 @@ export function WatchView({
                     className="yt-flying-emoji-bubble"
                     style={{ left: `${item.left}%` }}
                   >
-                    {item.emoji}
+                    <ReactionIcon type={item.emoji} size={30} />
                   </span>
                 ))}
               </div>
@@ -1720,14 +1714,15 @@ export function WatchView({
 
             {/* Flying Emoji Reaction Toolbar */}
             <div className="yt-live-reactions-toolbar">
-              {['❤️', '🔥', '👏', '🎉', '🚀', '💯'].map(emoji => (
+              {(['like', 'love', 'haha', 'wow'] as ReactionType[]).map(emoji => (
                 <button
                   key={emoji}
                   type="button"
                   className="yt-live-emoji-btn"
+                  aria-label={`Send ${emoji} reaction`}
                   onClick={() => handleTriggerLiveEmoji(emoji)}
                 >
-                  {emoji}
+                  <ReactionIcon type={emoji} size={26} />
                 </button>
               ))}
             </div>
@@ -1906,13 +1901,7 @@ export function WatchView({
                   <div className="yt-lib-header-actions">
                     {selectedPlaylistId ? (
                       <>
-                        <button
-                          type="button"
-                          className="yt-lib-clear-btn"
-                          onClick={() => setSelectedPlaylistId(null)}
-                        >
-                          ← Back to All Playlists
-                        </button>
+                        <BackButton variant="link" label="All playlists" onClick={() => setSelectedPlaylistId(null)} />
                         <button
                           type="button"
                           className="yt-btn-primary"
@@ -2258,7 +2247,7 @@ export function WatchView({
                   <button
                     type="button"
                     className="yt-btn-upload-primary"
-                    onClick={() => { setNotice('Trimmed video rendered successfully! 🎬'); setTimeout(() => setNotice(''), 3000) }}
+                    onClick={() => { setNotice('Trimmed video rendered successfully.'); setTimeout(() => setNotice(''), 3000) }}
                   >
                     Save Changes
                   </button>
@@ -2600,7 +2589,7 @@ export function WatchView({
                     </div>
                   </div>
 
-                  <div className="yt-pipeline-stage-arrow">↓</div>
+                  <div className="yt-pipeline-stage-arrow"><IconArrowDown size={18} /></div>
 
                   <div className="yt-pipeline-stage-step">
                     <div className="yt-stage-num-badge">Stage 2</div>
@@ -2618,7 +2607,7 @@ export function WatchView({
                     </div>
                   </div>
 
-                  <div className="yt-pipeline-stage-arrow">↓</div>
+                  <div className="yt-pipeline-stage-arrow"><IconArrowDown size={18} /></div>
 
                   <div className="yt-pipeline-stage-step">
                     <div className="yt-stage-num-badge">Stage 3</div>
@@ -2643,7 +2632,7 @@ export function WatchView({
                     </div>
                   </div>
 
-                  <div className="yt-pipeline-stage-arrow">↓</div>
+                  <div className="yt-pipeline-stage-arrow"><IconArrowDown size={18} /></div>
 
                   <div className="yt-pipeline-stage-step">
                     <div className="yt-stage-num-badge">Stage 4</div>
@@ -2661,7 +2650,7 @@ export function WatchView({
                     </div>
                   </div>
 
-                  <div className="yt-pipeline-stage-arrow">↓</div>
+                  <div className="yt-pipeline-stage-arrow"><IconArrowDown size={18} /></div>
 
                   <div className="yt-pipeline-stage-step">
                     <div className="yt-stage-num-badge">Stage 5</div>
@@ -2679,7 +2668,7 @@ export function WatchView({
                     </div>
                   </div>
 
-                  <div className="yt-pipeline-stage-arrow">↓</div>
+                  <div className="yt-pipeline-stage-arrow"><IconArrowDown size={18} /></div>
 
                   <div className="yt-pipeline-stage-step">
                     <div className="yt-stage-num-badge">Stage 6</div>
@@ -3395,7 +3384,7 @@ export function WatchView({
                 onClick={() => {
                   setIsLiveModalOpen(false)
                   setActiveTab('live')
-                  setNotice('You are now LIVE on Gather Watch! 🔴')
+                  setNotice('You are now live on Gather Watch.')
                   setTimeout(() => setNotice(''), 3000)
                 }}
               >

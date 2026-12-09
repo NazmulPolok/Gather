@@ -1,3 +1,4 @@
+import BackButton from '../components/BackButton'
 import { useState, type FormEvent } from 'react'
 import { api, type AuthResponse } from '../api/client'
 
@@ -196,9 +197,7 @@ export function AuthForm({ onSignedIn }: { onSignedIn: (result: AuthResponse) =>
           </div>
         ) : (
           <div className="auth-back-row">
-            <button type="button" className="auth-back-button" onClick={resetToLogin}>
-              ‹ Back to sign in
-            </button>
+            <BackButton variant="link" label="Back to sign in" onClick={resetToLogin} />
           </div>
         )}
 
@@ -224,7 +223,7 @@ export function AuthForm({ onSignedIn }: { onSignedIn: (result: AuthResponse) =>
             />
             {error && <div className="alert" role="alert">{error}</div>}
             <button className="button button-primary auth-submit" disabled={busy || !email.trim()}>
-              {busy ? <><span className="button-spinner" />Sending code…</> : 'Send verification code (OTP) →'}
+              {busy ? <><span className="button-spinner" />Sending code…</> : 'Send verification code (OTP)'}
             </button>
           </form>
         ) : mode === 'forgot' && forgotStep === 'verify' ? (
@@ -311,7 +310,7 @@ export function AuthForm({ onSignedIn }: { onSignedIn: (result: AuthResponse) =>
             {error && <div className="alert" role="alert">{error}</div>}
 
             <button className="button button-primary auth-submit" disabled={busy || otp.length !== 6 || !password}>
-              {busy ? <><span className="button-spinner" />Verifying…</> : 'Verify OTP & Reset Password →'}
+              {busy ? <><span className="button-spinner" />Verifying…</> : 'Verify OTP & Reset Password'}
             </button>
 
             <div className="otp-resend-row">
@@ -384,7 +383,7 @@ export function AuthForm({ onSignedIn }: { onSignedIn: (result: AuthResponse) =>
 
             {error && <div className="alert" role="alert">{error}</div>}
             <button className="button button-primary auth-submit" disabled={busy}>
-              {busy ? <><span className="button-spinner" />Working…</> : mode === 'signup' ? 'Create account →' : 'Sign in →'}
+              {busy ? <><span className="button-spinner" />Working…</> : mode === 'signup' ? 'Create account' : 'Sign in'}
             </button>
           </form>
         )}

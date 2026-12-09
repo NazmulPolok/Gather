@@ -20,6 +20,8 @@ import { B2CLoyaltyModal } from './B2CLoyaltyModal'
 import { SubscriptionModal } from './SubscriptionModal'
 
 import { IconCamera, IconPalette, IconUsers, IconMegaphone, IconRocket, IconTag, IconSearch, IconStore, IconCart, IconPackage, IconGrid, IconHeadphones, IconGamepad, IconShirt, IconBolt, IconStar, IconTrash, IconClose, IconRefresh, IconPin, IconCard, IconCash, IconMobile, IconCheckSuccess, IconPlus, IconEdit, IconShieldCheck, IconTruck, IconDollar, IconClock, IconTrendingUp } from './icons'
+import BackButton from '../components/BackButton'
+import ForwardIcon from '../components/ForwardIcon'
 import { PRODUCT_PAGE_SIZE, LOGO_PRESETS, BANNER_PRESETS } from './shopData'
 import { Product, CartItem, Order, UserShop, MerchantOrderItem, MerchantOrder, MerchantAnalytics } from './shopData'
 // Re-exported so existing imports of these types from './ShopView' keep working.
@@ -312,8 +314,7 @@ export function ShopView({
       name: 'SEO Suite Pro',
       tagline: 'Boost Google rankings with structured data, auto sitemaps & rich cards',
       category: 'Marketing',
-      icon: '🔍',
-      rating: 4.9,
+      icon: 'search',
       installed: installedApps.includes('seo'),
     },
     {
@@ -321,8 +322,7 @@ export function ShopView({
       name: 'Live Chat Support',
       tagline: 'Direct WhatsApp and in-store messaging widget for shoppers',
       category: 'Customer Support',
-      icon: '💬',
-      rating: 4.8,
+      icon: 'chat',
       installed: installedApps.includes('chat'),
     },
     {
@@ -330,8 +330,7 @@ export function ShopView({
       name: 'Photo Reviews & UGC',
       tagline: 'Collect verified buyer photos, star ratings & product Q&As',
       category: 'Conversion',
-      icon: '⭐',
-      rating: 4.9,
+      icon: 'star',
       installed: installedApps.includes('reviews'),
     },
     {
@@ -339,8 +338,7 @@ export function ShopView({
       name: 'WhatsApp Order Alerts',
       tagline: 'Automated order dispatch & courier updates via WhatsApp API',
       category: 'Operations',
-      icon: '📱',
-      rating: 4.7,
+      icon: 'phone',
       installed: installedApps.includes('whatsapp'),
     },
   ], [installedApps])
@@ -1677,7 +1675,7 @@ export function ShopView({
                     <strong className="kpi-value">${merchantStats.totalRevenue.toFixed(2)}</strong>
                     <small className="kpi-helper">Net sales generated from your items</small>
                   </div>
-                  <span className="kpi-card-action-pill">View Products →</span>
+                  <span className="kpi-card-action-pill">View Products<ForwardIcon /></span>
                 </button>
 
                 <button
@@ -1694,7 +1692,7 @@ export function ShopView({
                     <strong className="kpi-value">{merchantStats.totalOrders}</strong>
                     <small className="kpi-helper">Customer purchases received</small>
                   </div>
-                  <span className="kpi-card-action-pill">View Products →</span>
+                  <span className="kpi-card-action-pill">View Products<ForwardIcon /></span>
                 </button>
 
                 <button
@@ -1711,7 +1709,7 @@ export function ShopView({
                     <strong className="kpi-value">{merchantStats.processingCount}</strong>
                     <small className="kpi-helper">Orders ready for dispatch</small>
                   </div>
-                  <span className="kpi-card-action-pill">View Products →</span>
+                  <span className="kpi-card-action-pill">View Products<ForwardIcon /></span>
                 </button>
 
                 <button
@@ -1728,7 +1726,7 @@ export function ShopView({
                     <strong className="kpi-value">{merchantStats.onTheWayCount}</strong>
                     <small className="kpi-helper">Packages with courier</small>
                   </div>
-                  <span className="kpi-card-action-pill">View Products →</span>
+                  <span className="kpi-card-action-pill">View Products<ForwardIcon /></span>
                 </button>
 
                 <button
@@ -1745,7 +1743,7 @@ export function ShopView({
                     <strong className="kpi-value">{merchantStats.deliveredCount}</strong>
                     <small className="kpi-helper">Completed handovers</small>
                   </div>
-                  <span className="kpi-card-action-pill">View Products →</span>
+                  <span className="kpi-card-action-pill">View Products<ForwardIcon /></span>
                 </button>
 
                 <button
@@ -1762,7 +1760,7 @@ export function ShopView({
                     <strong className="kpi-value">{merchantStats.totalProducts}</strong>
                     <small className="kpi-helper">Products live on Gather</small>
                   </div>
-                  <span className="kpi-card-action-pill">View Products →</span>
+                  <span className="kpi-card-action-pill">View Products<ForwardIcon /></span>
                 </button>
               </div>
 
@@ -1778,7 +1776,7 @@ export function ShopView({
                     className="button button-secondary"
                     onClick={() => setMerchantSubTab('orders')}
                   >
-                    View All Orders & Position Details →
+                    View All Orders & Position Details<ForwardIcon />
                   </button>
                 </div>
 
@@ -2167,7 +2165,7 @@ export function ShopView({
                             onClick={() => handleUpdateOrderStatus(order.id, 'On the Way')}
                           >
                             <IconTruck size={15} />
-                            <span>Dispatch & Mark On the Way →</span>
+                            <span>Dispatch & Mark On the Way<ForwardIcon /></span>
                           </button>
                         )}
                         {order.status === 'On the Way' && (
@@ -2391,7 +2389,7 @@ export function ShopView({
                   <h2 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 8px 0' }}>{storeThemeConfig.heroBanner.heading}</h2>
                   <p style={{ margin: '0 0 16px 0', opacity: 0.9, maxWidth: '600px', marginInline: 'auto' }}>{storeThemeConfig.heroBanner.subheading}</p>
                   <button type="button" className="button button-primary" style={{ padding: '8px 20px', borderRadius: '24px' }}>
-                    {storeThemeConfig.heroBanner.ctaText} →
+                    {storeThemeConfig.heroBanner.ctaText}
                   </button>
                 </div>
               </div>
@@ -2520,7 +2518,7 @@ export function ShopView({
                   className="button button-secondary"
                   onClick={() => setShowMarketingModal(true)}
                 >
-                  Configure Flash Sale & Email Broadcast →
+                  Configure Flash Sale & Email Broadcast<ForwardIcon />
                 </button>
               </div>
             </div>
@@ -3081,7 +3079,7 @@ export function ShopView({
                   onClick={() => setShowLoyaltyModal(true)}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
-                  <span>⭐</span> Configure Loyalty Rules
+                  Configure Loyalty Rules
                 </button>
               </div>
 
@@ -3190,13 +3188,7 @@ export function ShopView({
               </div>
 
               <div className="myshop-actions-col">
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => setActiveTab('browse')}
-                >
-                  ← Back to Marketplace
-                </button>
+                <BackButton label="Back to Marketplace" onClick={() => setActiveTab('browse')} />
               </div>
             </div>
           </div>
@@ -3301,13 +3293,7 @@ export function ShopView({
         <section className="shop-orders-section">
           <div className="shop-section-header">
             <h2>Your Order History</h2>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setActiveTab('browse')}
-            >
-              ← Back to Shop
-            </button>
+            <BackButton label="Back to Shop" onClick={() => setActiveTab('browse')} />
           </div>
 
           {orders.length === 0 ? (
@@ -3513,7 +3499,7 @@ export function ShopView({
               <small>${cartSubtotal.toFixed(2)} total</small>
             </div>
           </div>
-          <span className="floating-cart-arrow">View Cart →</span>
+          <span className="floating-cart-arrow">View Cart<ForwardIcon /></span>
         </button>
       )}
 
@@ -4382,7 +4368,7 @@ export function ShopView({
                         className="proceed-checkout-btn"
                         onClick={() => setCheckoutStep('shipping')}
                       >
-                        Proceed to Checkout →
+                        Proceed to Checkout<ForwardIcon />
                       </button>
                     </div>
                   </>
@@ -4584,13 +4570,7 @@ export function ShopView({
                 </div>
 
                 <div className="checkout-actions-footer">
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    onClick={() => setCheckoutStep('cart')}
-                  >
-                    ← Back to Cart
-                  </button>
+                  <BackButton label="Back to Cart" onClick={() => setCheckoutStep('cart')} />
                   <button type="submit" className="button button-primary place-order-btn">
                     Place Order (${orderTotal.toFixed(2)})
                   </button>
@@ -4863,7 +4843,7 @@ export function ShopView({
                   }}
                 >
                   <IconGrid size={15} />
-                  <span>Go to Inventory & Catalog →</span>
+                  <span>Go to Inventory & Catalog<ForwardIcon /></span>
                 </button>
               ) : (
                 <button
@@ -4884,7 +4864,7 @@ export function ShopView({
                   }}
                 >
                   <IconPackage size={15} />
-                  <span>Manage in Customer Orders →</span>
+                  <span>Manage in Customer Orders<ForwardIcon /></span>
                 </button>
               )}
             </div>

@@ -1,12 +1,18 @@
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
+
+const APP_ICONS: Record<MerchantApp['icon'], ReactElement> = {
+  search: <><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></>,
+  chat: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
+  star: <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />,
+  phone: <><rect x="5" y="2" width="14" height="20" rx="2" /><line x1="12" y1="18" x2="12.01" y2="18" /></>,
+}
 
 export interface MerchantApp {
   id: string
   name: string
   tagline: string
   category: 'Marketing' | 'Conversion' | 'Customer Support' | 'Operations'
-  icon: string
-  rating: number
+  icon: 'search' | 'chat' | 'star' | 'phone'
   installed: boolean
 }
 
@@ -79,20 +85,16 @@ export function AppStoreModal({ apps, onToggleApp, onClose }: AppStoreModalProps
               className="flex items-center justify-between p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 transition"
             >
               <div className="flex items-center gap-3">
-                <span className="text-3xl p-2 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700">
-                  {app.icon}
+                <span className="grid place-items-center w-11 h-11 bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {APP_ICONS[app.icon]}
+                  </svg>
                 </span>
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-sm text-slate-900 dark:text-white">{app.name}</span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-100 dark:bg-slate-800 text-slate-500">
                       {app.category}
-                    </span>
-                    <span className="text-[11px] text-amber-500 font-bold inline-flex items-center gap-1">
-                      <svg className="w-3 h-3 text-amber-500 fill-amber-500 inline-block" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                      </svg>
-                      {app.rating.toFixed(1)}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 max-w-md">

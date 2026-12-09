@@ -1745,7 +1745,7 @@ export function ChatHome({
                   : `@${user.username}`}
               </small>
             </div>
-            <span className="profile-switch-badge">Switch ⇄</span>
+            <span className="profile-switch-badge">Switch account</span>
           </button>
         </div>
       </aside>

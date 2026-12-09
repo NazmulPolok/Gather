@@ -1054,3 +1054,26 @@ These entries summarize prior work and requests gathered before this maintenance
 - **Request:** The user asked for an explanation of every change made in this work.
 - **Done:** Gave a plain-language summary in chat of the refresh change and steps 1–4 (commit `3de2def`). No code changed.
 - **Not completed / remaining:** None for this request.
+
+### 2026-12-09: Professional UI polish (emoji removal, consistent back navigation)
+
+- **Request:** The user said parts of the project looked AI-generated (emoji and sticker-like elements in the news feed) and asked for professional, user-friendly "back" navigation in every feature.
+- **Done:**
+  - **Back navigation:** new shared `components/BackButton.tsx` (chevron icon, pill or link style) and `components/ForwardIcon.tsx`, styled in new `styles/ui.css`. The global header now shows a "News Feed" back button on shop, watch, chat and profile views (settings keeps its own). Typed "← Back…" and "‹" buttons in shop, watch, auth and settings now use the shared component or an SVG.
+  - **News feed:** reactions use vector badges (`feed/ReactionIcon.tsx`) instead of emoji; feelings/activities are text only; emoji removed from notices and sample text; story quick reactions use the same badges.
+  - **Fake features removed:** the simulated Stars tipping (client-only 350 balance, modal, button) and the hard-coded creator dashboard (52.4K reach, 85% ads eligibility). Replaced by "Your post activity", computed from the user's loaded posts.
+  - **Shop/Watch:** app store icons are SVG and the invented star ratings were removed; the invented live-chat messages were removed; live reactions use vector badges; typed arrows replaced by an icon or removed.
+- **Not completed / remaining:** Chat emoji picker and message reactions (real user input) and the avatar preset emoji in `api/client.ts` are unchanged. Product shares still store a `🛍️ [Product: ...]` marker in the message body (parsed by `MessageBubble.tsx`); changing it needs a data-format decision. Code comments such as "Feature 6.2" were left. No visual browser check was done.
+- **Files changed:** `App.tsx`, `main.tsx`, `auth/AuthForm.tsx`, `chat/ChatHome.tsx`, `feed/NewsFeed.tsx`, `feed/feedData.ts`, `feed/ReactionIcon.tsx`, `settings/SettingsMenu.tsx`, `shop/*` (ShopView, AppStoreModal, CourierTrackingModal), `videos/WatchView.tsx`, `styles/feed-pro.css`, `styles/ui.css`, `components/BackButton.tsx`, `components/ForwardIcon.tsx`.
+- **Commands/results:** `npx tsc --noEmit`: 0 errors; `npx vite build`: success. Backend untouched.
+- **Git:** `main`; not committed.
+- **Decisions:** Removed fake Stars/analytics rather than restyling them, since there is no backend behind them.
+
+### 2026-12-09: Fix "Create Page or Community" dialog
+
+- **Request:** The user reported UI errors in the Create Page or Community dialog on the news feed.
+- **Done:** Found and fixed: (1) the membership-policy radios used `.pro-policy-radio`, which the CSS defines as an 18px circle, so the label/text collapsed; (2) the dialog's styles were stacked across `feed-layout.css`, `feed-pro.css` and `watch.css` (double padding, mismatched widths); (3) the slug field accepted hyphens but the backend only allows lowercase letters, numbers and underscores (2-32), so such slugs failed on submit; (4) the slug auto-fill compared against the previous name and kept overwriting hand edits; (5) type cards were clickable divs with no keyboard or screen-reader support. The dialog now uses its own `cs-*` styles (`styles/ui.css`), accessible radio cards, name and description limits, a sticky footer, Escape to close and a mobile layout.
+- **Not completed / remaining:** Legacy `pro-space-modal`/`pro-type-*`/`pro-policy-*` CSS is still used or left by other modals and was not removed. No visual browser check.
+- **Files changed:** `frontend/src/feed/NewsFeed.tsx`, `frontend/src/styles/ui.css`.
+- **Commands/results:** `npx tsc --noEmit`: 0 errors; `npx vite build`: success.
+- **Git:** `main`; not committed.

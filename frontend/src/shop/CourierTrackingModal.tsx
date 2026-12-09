@@ -99,7 +99,7 @@ export function CourierTrackingModal({
               {displayTrackingId}
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 block">
-              Order: <strong>{orderCode}</strong> → {displayCity}
+              Order <strong>{orderCode}</strong> to {displayCity}
             </span>
           </div>
           <div className="text-right flex flex-col items-end gap-1">

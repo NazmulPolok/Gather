@@ -342,13 +342,15 @@
 .pro-story-react-btn {
   background: transparent;
   border: none;
-  font-size: 22px;
+  padding: 2px;
+  display: inline-grid;
+  place-items: center;
   cursor: pointer;
   transition: transform 0.15s ease;
 }
 
 .pro-story-react-btn:hover {
-  transform: scale(1.3);
+  transform: scale(1.15);
 }
 
 /* 3. DAILY MEMORIES ("ON THIS DAY") BANNER */
@@ -706,8 +708,8 @@
 }
 
 .pro-react-emoji-char {
-  font-size: 24px;
   display: block;
+  line-height: 0;
 }
 
 .pro-react-label {
@@ -715,11 +717,12 @@
 }
 
 .pro-reaction-emoji-btn:hover {
-  transform: translateY(-8px) scale(1.35);
+  transform: translateY(-6px) scale(1.15);
 }
 
 .pro-btn-emoji {
-  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
   margin-right: 4px;
 }
 
@@ -734,8 +737,9 @@
 }
 
 .pro-reaction-icons-stack {
+  display: inline-flex;
   margin-right: 6px;
-  letter-spacing: -2px;
+  vertical-align: middle;
 }
 
 /* 6. POST CANVAS & INTERACTIVE POLL IN POST */
@@ -2319,3 +2323,6 @@
   justify-content: space-between;
 }
 
+
+.pro-reaction-icons-stack .reaction-glyph { box-shadow: 0 0 0 2px var(--surface, #fff); }
+.pro-reaction-icons-stack .reaction-glyph + .reaction-glyph { margin-left: -5px; }

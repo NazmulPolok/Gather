@@ -13,6 +13,7 @@ import { UserAvatar } from '../components/UserAvatar'
 import { CheckIcon, CloseIcon, LockIcon, GlobeIcon, ClockIcon, MapPinIcon, PlayIcon, BarChartIcon, StarIcon, TargetIcon, CalendarIcon, SparkleIcon, SmartphoneIcon, AnonUserIcon } from './icons'
 import { formatRelativeTime } from './format'
 import { PostSkeleton } from './PostSkeleton'
+import ReactionIcon from './ReactionIcon'
 import { REACTIONS, FEED_PAGE_SIZE, CANVAS_GRADIENTS, FEELINGS_LIST, ACTIVITIES_LIST } from './feedData'
 import { ReactionType, StoryItem, CommunityEventItem, FriendRecommendation } from './feedData'
 export type { ReactionType } from './feedData'
@@ -53,6 +54,7 @@ export function NewsFeed({
 
   // Create Space Modal state
   const [showCreateCommunity, setShowCreateCommunity] = useState(false)
+  const [slugEdited, setSlugEdited] = useState(false)
   const [newCommunityName, setNewCommunityName] = useState('')
   const [newCommunitySlug, setNewCommunitySlug] = useState('')
   const [newCommunityDesc, setNewCommunityDesc] = useState('')
@@ -111,13 +113,6 @@ export function NewsFeed({
   const [hiddenPostIds, setHiddenPostIds] = useState<Set<number>>(new Set())
   const [activeMenuPostId, setActiveMenuPostId] = useState<number | null>(null)
 
-  // Star Tipping Modal
-  const [tippingPost, setTippingPost] = useState<PostItem | null>(null)
-  const [starsBalance, setStarsBalance] = useState<number>(350)
-  const [tipSuccessAnim, setTipSuccessAnim] = useState<string | null>(null)
-
-  // Professional Creator Mode Toggle & Stats
-  const [isCreatorMode, setIsCreatorMode] = useState(false)
 
   // Daily Memories ("On This Day")
   const [showMemoryBanner, setShowMemoryBanner] = useState(false)
@@ -505,6 +500,15 @@ export function NewsFeed({
   }, [communities, selectedCommunitySlug])
 
   // Saved Posts list
+  const myPostStats = useMemo(() => {
+    const mine = posts.filter(p => p.author.username === user.username)
+    return {
+      posts: mine.length,
+      reactions: mine.reduce((sum, p) => sum + (p.upvote_count || 0), 0),
+      comments: mine.reduce((sum, p) => sum + (p.comment_count || 0), 0),
+    }
+  }, [posts, user.id])
+
   const savedPostsList = useMemo(() => {
     return posts.filter(p => savedPostIds.has(p.id))
   }, [posts, savedPostIds])
@@ -610,11 +614,28 @@ export function NewsFeed({
     }
   }
 
+  useEffect(() => {
+    if (!showCreateCommunity) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeCreateCommunity() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showCreateCommunity])
+
+  // Slugs must match the backend rule: lowercase letters, numbers and underscores, 2-32 characters.
+  function toCommunitySlug(value: string) {
+    return value.toLowerCase().replace(/[\s-]+/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 32)
+  }
+
+  function closeCreateCommunity() {
+    setShowCreateCommunity(false)
+    setCreateCommunityError('')
+  }
+
   // Create Space Handler
   async function handleCreateCommunitySubmit(e: FormEvent) {
     e.preventDefault()
-    if (!newCommunityName.trim() || !newCommunitySlug.trim()) {
-      setCreateCommunityError('Name and URL slug are required.')
+    if (newCommunityName.trim().length < 2 || newCommunitySlug.length < 2) {
+      setCreateCommunityError('Enter a name and a web address of at least 2 characters.')
       return
     }
     setCreatingCommunity(true)
@@ -634,9 +655,10 @@ export function NewsFeed({
       setNewCommunityName('')
       setNewCommunitySlug('')
       setNewCommunityDesc('')
+      setSlugEdited(false)
       setSelectedCommunitySlug(created.slug)
       setTargetCommunitySlug(created.slug)
-      setNotice(`"${created.name}" created successfully!`)
+      setNotice(`"${created.name}" was created.`)
       setTimeout(() => setNotice(''), 3500)
     } catch (err) {
       setCreateCommunityError(err instanceof Error ? err.message : 'Could not create space')
@@ -841,7 +863,7 @@ export function NewsFeed({
         setNotice('Removed from Saved Collections.')
       } else {
         await api.savePost(token, postId, 'Favorites')
-        setNotice('Saved to your Collections! 📌')
+        setNotice('Saved to your collections.')
       }
     } catch {
       // Revert if error
@@ -908,7 +930,7 @@ export function NewsFeed({
     try {
       const res = await api.togglePostNotifications(token, postId)
       setPostNotifications(prev => ({ ...prev, [postId]: res.is_notifications_on }))
-      setNotice(res.is_notifications_on ? 'Notifications turned ON for this post 🔔' : 'Notifications turned OFF')
+      setNotice(res.is_notifications_on ? 'Notifications turned on for this post.' : 'Notifications turned off for this post.')
       setTimeout(() => setNotice(''), 2500)
     } catch {
       setError('Could not update notification preference')
@@ -929,23 +951,8 @@ export function NewsFeed({
   function handleCopyPostLink(postId: number) {
     navigator.clipboard.writeText(`${window.location.origin}/#post-${postId}`)
     setActiveMenuPostId(null)
-    setNotice('Post link copied to clipboard! 📋')
+    setNotice('Post link copied to clipboard.')
     setTimeout(() => setNotice(''), 2500)
-  }
-
-  // Star Tipping Action
-  function handleSendStars(amount: number) {
-    if (!tippingPost) return
-    if (starsBalance < amount) {
-      setError(`Not enough Stars in balance. You have ⭐ ${starsBalance}.`)
-      return
-    }
-    setStarsBalance(prev => prev - amount)
-    setTipSuccessAnim(`⭐ Sent ${amount} Stars to @${tippingPost.author.username}!`)
-    setTimeout(() => {
-      setTipSuccessAnim(null)
-      setTippingPost(null)
-    }, 2000)
   }
 
   // Story Creation
@@ -971,7 +978,7 @@ export function NewsFeed({
     })
     setShowCreateStoryModal(false)
     setNewStoryContent('')
-    setNotice('Your story is live for 24 hours! 🌟')
+    setNotice('Your story is live for 24 hours.')
     setTimeout(() => setNotice(''), 3000)
   }
 
@@ -990,7 +997,7 @@ export function NewsFeed({
         return ev
       })
     )
-    setNotice(nextStatus === 'going' ? 'RSVP confirmed: Going! 🎉' : 'Marked as interested.')
+    setNotice(nextStatus === 'going' ? 'You are going to this event.' : 'You are marked as interested.')
     setTimeout(() => setNotice(''), 2500)
   }
 
@@ -1002,7 +1009,7 @@ export function NewsFeed({
       setFriendRecommendations(prev =>
         prev.map(f => (f.id === recId ? { ...f, isAdded: true } : f))
       )
-      setNotice('Friend request sent! 🤝 The user has received your request.')
+      setNotice('Friend request sent.')
       setTimeout(() => setNotice(''), 3000)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send friend request')
@@ -1027,7 +1034,7 @@ export function NewsFeed({
     try {
       await api.acceptFriendRequest(token, targetUserId)
       setIncomingFriendRequests(prev => prev.filter(r => r.user_id !== targetUserId))
-      setNotice('Friend request accepted! You are now friends! 🤝')
+      setNotice('Friend request accepted. You are now friends.')
       setTimeout(() => setNotice(''), 3000)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not accept friend request')
@@ -1610,7 +1617,7 @@ export function NewsFeed({
                 </button>
               </div>
               <div className="pro-memory-quote">
-                "Building the future of community networks with high-speed realtime chat and video processing! 🚀"
+                "Building the future of community networks with realtime chat and video."
               </div>
               <div className="pro-memory-footer">
                 <span className="pro-memory-date">November 26, 2025</span>
@@ -1618,7 +1625,7 @@ export function NewsFeed({
                   type="button"
                   className="pro-memory-share-btn"
                   onClick={() => {
-                    setPostContent("Throwback from 1 year ago today! Proud of how far our community and projects have evolved. 🚀✨")
+                    setPostContent("Throwback from a year ago today. Proud of how far our community has come.")
                     window.scrollTo({ top: 120, behavior: 'smooth' })
                   }}
                 >
@@ -1937,11 +1944,10 @@ export function NewsFeed({
                               type="button"
                               className="pro-feeling-chip"
                               onClick={() => {
-                                setSelectedFeeling(`${f.emoji} ${f.label}`)
+                                setSelectedFeeling(f.label)
                                 setShowFeelingsPicker(false)
                               }}
                             >
-                              <span>{f.emoji}</span>
                               <span>{f.label}</span>
                             </button>
                           ))}
@@ -1954,11 +1960,10 @@ export function NewsFeed({
                               type="button"
                               className="pro-feeling-chip"
                               onClick={() => {
-                                setSelectedFeeling(`${a.emoji} ${a.label}`)
+                                setSelectedFeeling(a.label)
                                 setShowFeelingsPicker(false)
                               }}
                             >
-                              <span>{a.emoji}</span>
                               <span>{a.label}</span>
                             </button>
                           ))}
@@ -2542,7 +2547,7 @@ export function NewsFeed({
                     {/* Reactions Summary Counter Bar */}
                     <div className="pro-post-metrics-bar">
                       <div className="pro-reactions-summary">
-                        <span className="pro-reaction-icons-stack">👍 ❤️ 🥰</span>
+                        <span className="pro-reaction-icons-stack"><ReactionIcon type="like" size={18} /><ReactionIcon type="love" size={18} /></span>
                         <span className="pro-metrics-count">{post.upvote_count} reactions</span>
                       </div>
                       <div className="pro-metrics-right">
@@ -2571,7 +2576,7 @@ export function NewsFeed({
                                 onClick={() => handleSelectReaction(post.id, r.key)}
                                 title={r.label}
                               >
-                                <span className="pro-react-emoji-char">{r.emoji}</span>
+                                <span className="pro-react-emoji-char"><ReactionIcon type={r.key} size={34} /></span>
                                 <span className="pro-react-label">{r.label}</span>
                               </button>
                             ))}
@@ -2586,7 +2591,13 @@ export function NewsFeed({
                           onClick={() => handleToggleQuickUpvote(post.id)}
                         >
                           <span className="pro-btn-emoji">
-                            {currentReactionDef ? currentReactionDef.emoji : '👍'}
+                            {currentReactionDef ? (
+                              <ReactionIcon type={currentReactionDef.key} size={18} />
+                            ) : (
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M7 11v9H4v-9h3zm0 0 4-7a2 2 0 0 1 2 2v3h5a2 2 0 0 1 2 2.3l-1 6A2 2 0 0 1 17 19H7" />
+                              </svg>
+                            )}
                           </span>
                           <span>{currentReactionDef ? currentReactionDef.label : 'Like'}</span>
                         </button>
@@ -2618,17 +2629,6 @@ export function NewsFeed({
                           <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
                         </svg>
                         <span>Share</span>
-                      </button>
-
-                      {/* Send Stars Tipping Button */}
-                      <button
-                        type="button"
-                        className="pro-toolbar-pill stars"
-                        onClick={() => setTippingPost(post)}
-                        title="Send virtual Stars tipping"
-                      >
-                        <span className="pro-stars-icon">⭐</span>
-                        <span>Send Stars</span>
                       </button>
                     </div>
 
@@ -2755,56 +2755,34 @@ export function NewsFeed({
 
         {/* RIGHT COLUMN: Professional Creator Hub, Connections & Events */}
         <aside className="pro-sidebar-right">
-          {/* Creator Professional Mode & Monetization Tracker */}
+          {/* Activity summary for the signed-in user, computed from the posts loaded in the feed */}
           <div className="pro-sidebar-card creator-mode">
             <div className="pro-sidebar-header-row">
               <div className="pro-sidebar-card-header">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                </svg>
-                <span>Professional Creator Mode</span>
+                <BarChartIcon className="w-4 h-4" />
+                <span>Your post activity</span>
               </div>
-              <button
-                type="button"
-                className={`pro-mode-toggle-switch ${isCreatorMode ? 'on' : 'off'}`}
-                onClick={() => setIsCreatorMode(!isCreatorMode)}
-                title="Toggle Professional Mode"
-              >
-                <div className="pro-switch-handle"></div>
-              </button>
             </div>
-
-            {isCreatorMode ? (
+            {myPostStats.posts > 0 ? (
               <div className="pro-creator-dashboard">
                 <div className="pro-creator-kpi-row">
                   <div className="pro-kpi-item">
-                    <span className="pro-kpi-value">52.4K</span>
-                    <span className="pro-kpi-label">28-Day Reach (+18%)</span>
+                    <span className="pro-kpi-value">{myPostStats.posts}</span>
+                    <span className="pro-kpi-label">Posts</span>
                   </div>
                   <div className="pro-kpi-item">
-                    <span className="pro-kpi-value">12.1K</span>
-                    <span className="pro-kpi-label">Engagements</span>
+                    <span className="pro-kpi-value">{myPostStats.reactions}</span>
+                    <span className="pro-kpi-label">Reactions</span>
                   </div>
                   <div className="pro-kpi-item">
-                    <span className="pro-kpi-value">⭐ {starsBalance}</span>
-                    <span className="pro-kpi-label">Stars Balance</span>
+                    <span className="pro-kpi-value">{myPostStats.comments}</span>
+                    <span className="pro-kpi-label">Comments</span>
                   </div>
-                </div>
-
-                <div className="pro-monetization-card">
-                  <div className="pro-monetization-head">
-                    <strong>In-Stream Ads Eligibility</strong>
-                    <span className="pro-pct-tag">85% Met</span>
-                  </div>
-                  <div className="pro-progress-track">
-                    <div className="pro-progress-fill" style={{ width: '85%' }}></div>
-                  </div>
-                  <span className="pro-kpi-sub">5,100 / 6,000 eligible watch minutes</span>
                 </div>
               </div>
             ) : (
               <p className="pro-creator-intro">
-                Turn on Professional Mode to unlock follower analytics, post insights, and monetization through Stars virtual tipping.
+                Reactions and comments on your posts will be summarized here once you publish something.
               </p>
             )}
           </div>
@@ -3018,7 +2996,7 @@ export function NewsFeed({
                             type="button"
                             className="pro-poll-sticker-opt"
                             onClick={() => {
-                              setNotice('Voted on story poll! 🎉')
+                              setNotice('Your vote was recorded.')
                               setTimeout(() => setNotice(''), 2000)
                             }}
                           >
@@ -3028,7 +3006,7 @@ export function NewsFeed({
                             type="button"
                             className="pro-poll-sticker-opt"
                             onClick={() => {
-                              setNotice('Voted on story poll! 🎉')
+                              setNotice('Your vote was recorded.')
                               setTimeout(() => setNotice(''), 2000)
                             }}
                           >
@@ -3054,17 +3032,19 @@ export function NewsFeed({
                       }}
                     />
                     <div className="pro-story-quick-reactions">
-                      {['❤️', '🔥', '👏', '😂', '😮'].map(em => (
+                      {REACTIONS.filter(r => ['like', 'love', 'haha', 'wow'].includes(r.key)).map(r => (
                         <button
-                          key={em}
+                          key={r.key}
                           type="button"
                           className="pro-story-react-btn"
+                          title={r.label}
+                          aria-label={`React with ${r.label}`}
                           onClick={() => {
-                            setNotice(`Reacted with ${em}`)
+                            setNotice(`Reaction sent: ${r.label}`)
                             setTimeout(() => setNotice(''), 2000)
                           }}
                         >
-                          {em}
+                          <ReactionIcon type={r.key} size={28} />
                         </button>
                       ))}
                     </div>
@@ -3121,60 +3101,6 @@ export function NewsFeed({
         </div>
       )}
 
-      {/* MODAL: Stars Virtual Tipping Modal */}
-      {tippingPost && (
-        <div className="pro-modal-overlay" onClick={() => setTippingPost(null)}>
-          <div className="pro-space-modal tip-modal" onClick={e => e.stopPropagation()}>
-            <div className="pro-modal-header">
-              <h3 className="pro-modal-title inline-flex items-center gap-1.5">
-                <StarIcon filled className="w-4 h-4 text-amber-500 fill-amber-500 inline-block" /> Send Stars to @{tippingPost.author.username}
-              </h3>
-              <button type="button" className="pro-modal-close-btn" onClick={() => setTippingPost(null)} aria-label="Close">
-                <CloseIcon className="w-4 h-4" />
-              </button>
-            </div>
-
-            {tipSuccessAnim ? (
-              <div className="pro-tip-celebrate">
-                <div className="pro-celebrate-star">
-                  <StarIcon filled className="w-12 h-12 text-amber-500 fill-amber-500 inline-block" />
-                </div>
-                <h4>{tipSuccessAnim}</h4>
-                <p>Thank you for supporting creators on our platform!</p>
-              </div>
-            ) : (
-              <div className="pro-modal-form">
-                <p className="pro-tip-desc">
-                  Stars are a direct way to support creators and help them monetize their high-quality content.
-                </p>
-                <div className="pro-stars-balance-row">
-                  <span>Available Balance:</span>
-                  <strong className="inline-flex items-center gap-1">
-                    <StarIcon filled className="w-3.5 h-3.5 text-amber-500 fill-amber-500 inline-block" /> {starsBalance} Stars
-                  </strong>
-                </div>
-
-                <div className="pro-tip-tier-grid">
-                  {[50, 100, 250, 500].map(amount => (
-                    <button
-                      key={amount}
-                      type="button"
-                      className="pro-tip-card-btn"
-                      onClick={() => handleSendStars(amount)}
-                    >
-                      <span className="pro-tip-stars-num inline-flex items-center gap-1">
-                        <StarIcon filled className="w-3.5 h-3.5 text-amber-500 fill-amber-500 inline-block" /> {amount}
-                      </span>
-                      <span className="pro-tip-sublabel">${(amount * 0.01).toFixed(2)} USD</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* MODAL: Saved Collections Drawer Modal */}
       {showSavedModal && (
         <div className="pro-modal-overlay" onClick={() => setShowSavedModal(false)}>
@@ -3212,117 +3138,131 @@ export function NewsFeed({
 
       {/* MODAL: Create Public Page vs Private Community */}
       {showCreateCommunity && (
-        <div className="pro-modal-overlay" onClick={() => setShowCreateCommunity(false)}>
-          <div className="pro-space-modal" onClick={e => e.stopPropagation()}>
-            <div className="pro-modal-header">
-              <h3 className="pro-modal-title">Create Page or Community</h3>
-              <button type="button" className="pro-modal-close-btn" onClick={() => setShowCreateCommunity(false)} aria-label="Close">
+        <div className="cs-overlay" onClick={closeCreateCommunity}>
+          <div
+            className="cs-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cs-title"
+            onClick={e => e.stopPropagation()}
+          >
+            <header className="cs-header">
+              <div>
+                <h3 id="cs-title" className="cs-title">Create a Page or Community</h3>
+                <p className="cs-subtitle">Choose how people will find and use your space.</p>
+              </div>
+              <button type="button" className="cs-close" onClick={closeCreateCommunity} aria-label="Close">
                 <CloseIcon className="w-4 h-4" />
               </button>
-            </div>
+            </header>
 
-            <form onSubmit={handleCreateCommunitySubmit} className="pro-modal-form">
+            <form onSubmit={handleCreateCommunitySubmit} className="cs-body">
               {createCommunityError && (
-                <div className="pro-form-error">{createCommunityError}</div>
+                <div className="cs-error" role="alert">{createCommunityError}</div>
               )}
 
-              {/* Type Switcher */}
-              <div className="pro-type-selector-grid">
-                <div
-                  className={`pro-type-card ${newType === 'public' ? 'active' : ''}`}
+              <div className="cs-type-grid" role="radiogroup" aria-label="Space type">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={newType === 'public'}
+                  className={`cs-type ${newType === 'public' ? 'active' : ''}`}
                   onClick={() => setNewType('public')}
                 >
-                  <div className="pro-type-card-head">
-                    <span className="pro-type-badge public inline-flex items-center gap-1.5">
-                      <GlobeIcon className="w-3.5 h-3.5" /> Public Page
-                    </span>
-                  </div>
-                  <strong>Page</strong>
-                  <p>Open for all to join directly. Every member can freely publish text, photos, and videos.</p>
-                </div>
-
-                <div
-                  className={`pro-type-card ${newType === 'private' ? 'active' : ''}`}
+                  <span className="cs-type-icon public"><GlobeIcon className="w-4 h-4" /></span>
+                  <span className="cs-type-text">
+                    <strong>Public Page</strong>
+                    <small>Anyone can follow it. Every member can publish text, photos and videos.</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={newType === 'private'}
+                  className={`cs-type ${newType === 'private' ? 'active' : ''}`}
                   onClick={() => setNewType('private')}
                 >
-                  <div className="pro-type-card-head">
-                    <span className="pro-type-badge private inline-flex items-center gap-1.5">
-                      <LockIcon className="w-3.5 h-3.5" /> Private Community
-                    </span>
-                  </div>
-                  <strong>Community</strong>
-                  <p>Only Admins can publish posts. Members can view, react, and comment.</p>
-                </div>
+                  <span className="cs-type-icon private"><LockIcon className="w-4 h-4" /></span>
+                  <span className="cs-type-text">
+                    <strong>Private Community</strong>
+                    <small>Only admins publish. Members can read, react and comment.</small>
+                  </span>
+                </button>
               </div>
 
-              {/* Join Rule if Private */}
               {newType === 'private' && (
-                <div className="pro-form-field">
-                  <label className="pro-input-label">Membership Policy</label>
-                  <div className="pro-policy-options">
-                    <label className="pro-policy-radio">
-                      <input
-                        type="radio"
-                        name="join_rule"
-                        checked={newJoinRule === 'open'}
-                        onChange={() => setNewJoinRule('open')}
-                      />
-                      <span>Open for anyone to join</span>
-                    </label>
-                    <label className="pro-policy-radio">
-                      <input
-                        type="radio"
-                        name="join_rule"
-                        checked={newJoinRule === 'approval'}
-                        onChange={() => setNewJoinRule('approval')}
-                      />
-                      <span>Require Admin Approval</span>
-                    </label>
+                <fieldset className="cs-field cs-fieldset">
+                  <legend className="cs-label">Who can join</legend>
+                  <div className="cs-policy-list">
+                    {([
+                      { value: 'open', title: 'Open to everyone', hint: 'People join instantly.' },
+                      { value: 'approval', title: 'Admin approval required', hint: 'You review each join request.' },
+                    ] as const).map(option => (
+                      <label key={option.value} className={`cs-policy ${newJoinRule === option.value ? 'active' : ''}`}>
+                        <input
+                          type="radio"
+                          name="join_rule"
+                          checked={newJoinRule === option.value}
+                          onChange={() => setNewJoinRule(option.value)}
+                        />
+                        <span className="cs-policy-dot" aria-hidden="true" />
+                        <span className="cs-policy-text">
+                          <strong>{option.title}</strong>
+                          <small>{option.hint}</small>
+                        </span>
+                      </label>
+                    ))}
                   </div>
-                </div>
+                </fieldset>
               )}
 
-              {/* Space Name */}
-              <div className="pro-form-field">
-                <label className="pro-input-label">{newType === 'public' ? 'Page Name' : 'Community Name'}</label>
+              <div className="cs-field">
+                <div className="cs-label-row">
+                  <label className="cs-label" htmlFor="cs-name">{newType === 'public' ? 'Page name' : 'Community name'}</label>
+                  <span className="cs-count">{newCommunityName.length}/64</span>
+                </div>
                 <input
+                  id="cs-name"
                   type="text"
-                  className="pro-text-input"
+                  className="cs-input"
                   placeholder={newType === 'public' ? 'e.g. Dhaka Photography' : 'e.g. Founders Inner Circle'}
                   value={newCommunityName}
+                  maxLength={64}
+                  autoFocus
                   onChange={e => {
                     setNewCommunityName(e.target.value)
-                    if (!newCommunitySlug || newCommunitySlug === newCommunityName.toLowerCase().replace(/[^a-z0-9]/g, '')) {
-                      setNewCommunitySlug(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ''))
-                    }
+                    if (!slugEdited) setNewCommunitySlug(toCommunitySlug(e.target.value))
                   }}
                   required
                 />
               </div>
 
-              {/* Unique URL Slug */}
-              <div className="pro-form-field">
-                <label className="pro-input-label">
-                  URL Slug ({newType === 'public' ? 'p/' : 'c/'})
-                </label>
-                <div className="pro-url-group">
-                  <span className="pro-url-slug-tag">{newType === 'public' ? 'p/' : 'c/'}</span>
+              <div className="cs-field">
+                <label className="cs-label" htmlFor="cs-slug">Web address</label>
+                <div className="cs-slug">
+                  <span className="cs-slug-prefix">{newType === 'public' ? 'p/' : 'c/'}</span>
                   <input
+                    id="cs-slug"
                     type="text"
-                    className="pro-url-text-input"
-                    placeholder="e.g. photography"
+                    className="cs-slug-input"
+                    placeholder="e.g. dhaka_photography"
                     value={newCommunitySlug}
-                    onChange={e => setNewCommunitySlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
+                    maxLength={32}
+                    onChange={e => {
+                      setSlugEdited(true)
+                      setNewCommunitySlug(toCommunitySlug(e.target.value))
+                    }}
                     required
                   />
                 </div>
+                <small className="cs-hint">2–32 characters: lowercase letters, numbers and underscores.</small>
               </div>
 
-              {/* Category */}
-              <div className="pro-form-field">
-                <label className="pro-input-label">Category</label>
+              <div className="cs-field">
+                <label className="cs-label" htmlFor="cs-category">Category</label>
                 <select
-                  className="pro-select-control"
+                  id="cs-category"
+                  className="cs-input cs-select"
                   value={newCategory}
                   onChange={e => setNewCategory(e.target.value)}
                 >
@@ -3335,34 +3275,31 @@ export function NewsFeed({
                 </select>
               </div>
 
-              {/* Description */}
-              <div className="pro-form-field">
-                <label className="pro-input-label">Description (Optional)</label>
+              <div className="cs-field">
+                <label className="cs-label" htmlFor="cs-desc">Description <span className="cs-optional">(optional)</span></label>
                 <textarea
-                  className="pro-textarea-control"
+                  id="cs-desc"
+                  className="cs-input cs-textarea"
                   rows={3}
+                  maxLength={500}
                   placeholder="What is this space about?"
                   value={newCommunityDesc}
                   onChange={e => setNewCommunityDesc(e.target.value)}
                 />
               </div>
 
-              <div className="pro-modal-footer">
-                <button
-                  type="button"
-                  className="pro-btn-cancel"
-                  onClick={() => setShowCreateCommunity(false)}
-                >
+              <footer className="cs-footer">
+                <button type="button" className="cs-btn cs-btn-ghost" onClick={closeCreateCommunity}>
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="pro-btn-submit"
-                  disabled={creatingCommunity || !newCommunityName.trim() || !newCommunitySlug.trim()}
+                  className="cs-btn cs-btn-primary"
+                  disabled={creatingCommunity || newCommunityName.trim().length < 2 || newCommunitySlug.length < 2}
                 >
-                  {creatingCommunity ? 'Creating Space...' : (newType === 'public' ? 'Create Public Page' : 'Create Private Community')}
+                  {creatingCommunity ? 'Creating…' : (newType === 'public' ? 'Create Page' : 'Create Community')}
                 </button>
-              </div>
+              </footer>
             </form>
           </div>
         </div>

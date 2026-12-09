@@ -5,6 +5,7 @@ import { AuthForm } from './auth/AuthForm'
 import { NotificationCenter } from './notifications/NotificationCenter'
 import { SettingsMenu } from './settings/SettingsMenu'
 import { UserAvatar } from './components/UserAvatar'
+import BackButton from './components/BackButton'
 import { useUserSocket } from './realtime/useUserSocket'
 import type { CartItem, UserShop } from './shop/ShopView'
 
@@ -254,6 +255,14 @@ export default function App() {
       <header className="site-header fb-site-header">
         {/* Left: Brand + Facebook Search Bar */}
         <div className="header-left">
+          {token && user && currentView !== 'feed' && currentView !== 'settings' && (
+            <BackButton
+              className="header-back"
+              label="News Feed"
+              title="Back to News Feed"
+              onClick={() => setCurrentView('feed')}
+            />
+          )}
           <a className="wordmark" href="/" aria-label="Gather home">
             <span className="brand-mark">g</span>gather
           </a>
@@ -301,7 +310,7 @@ export default function App() {
                   }}
                   aria-label="Clear search"
                 >
-                  ✕
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                 </button>
               )}
 
