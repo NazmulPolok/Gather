@@ -537,6 +537,22 @@ def unblock_user(
     )
 
 
+@router.get("/blocked", response_model=list[PublicUserResponse])
+def get_blocked_users(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[User]:
+    """People the signed-in user has blocked (not people who blocked them)."""
+    return list(
+        db.scalars(
+            select(User)
+            .join(Friendship, Friendship.addressee_id == User.id)
+            .where(Friendship.requester_id == current_user.id, Friendship.status == "blocked")
+            .order_by(User.username)
+        ).all()
+    )
+
+
 @router.get("/user/{identifier}", response_model=list[PublicUserResponse])
 def get_user_friends_list(
     identifier: str,

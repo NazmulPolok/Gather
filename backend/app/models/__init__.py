@@ -6,6 +6,7 @@ from app.models.membership import Membership
 from app.models.message import Message
 from app.models.notification import Notification
 from app.models.password_reset_otp import PasswordResetOTP
+from app.models.push import PushToken
 from app.models.post import Post, PostComment, PostReaction
 from app.models.settings import PostInteraction, SavedPost, UserSession, UserSettings
 from app.models.shop import CourierIntegration, Order, OrderItem, OrderTrackingEvent, Product, Shop
@@ -38,6 +39,7 @@ __all__ = [
     "PostReaction",
     "PostInteraction",
     "Product",
+    "PushToken",
     "SavedPost",
     "Shop",
     "User",

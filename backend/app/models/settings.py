@@ -16,6 +16,7 @@ class UserSettings(Base):
     who_can_send_friend_requests: Mapped[str] = mapped_column(String(32), default="everyone", server_default="everyone", nullable=False)
     who_can_see_friends_list: Mapped[str] = mapped_column(String(32), default="public", server_default="public", nullable=False)
     post_notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    notification_previews: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
     sound_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
     language: Mapped[str] = mapped_column(String(16), default="en", server_default="en", nullable=False)
     font_size: Mapped[str] = mapped_column(String(16), default="standard", server_default="standard", nullable=False)

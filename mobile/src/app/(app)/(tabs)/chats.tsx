@@ -18,6 +18,7 @@ import { useToast } from '@/components/ui/Toast';
 import { buildInbox, type InboxFilter, type InboxItem } from '@/features/chat/inbox';
 import { InboxRow } from '@/features/chat/InboxRow';
 import { useGroups, useInboxSummary } from '@/features/chat/queries';
+import { PushPrompt } from '@/features/push/PushPrompt';
 import { spacing } from '@/theme/tokens';
 
 const SEGMENTS = [
@@ -99,6 +100,7 @@ export default function ChatsScreen() {
         </View>
         <SegmentedControl segments={SEGMENTS} value={filter} onChange={setFilter} />
       </View>
+      <PushPrompt />
       {loading ? (
         <InboxSkeleton />
       ) : groups.isError && !groups.data ? (

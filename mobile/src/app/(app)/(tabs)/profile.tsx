@@ -1,76 +1,85 @@
-import { Link } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { signOutAndClear } from '@/auth/session';
 import { useSessionStore } from '@/auth/sessionStore';
 import { TabScreen } from '@/components/layout/TabScreen';
-import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { ConfirmSheet } from '@/components/ui/ConfirmSheet';
+import { ListRow } from '@/components/ui/ListRow';
 import { Text } from '@/components/ui/Text';
-import { absoluteMediaUrl } from '@/api/media';
-import { sizes, spacing } from '@/theme/tokens';
+import { IconTile } from '@/components/icons/IconTile';
+import { ProfileHeader } from '@/features/social/ProfileHeader';
+import { useFriendRequests, useProfile } from '@/features/social/queries';
+import { Badge } from '@/components/ui/Badge';
+import { spacing } from '@/theme/tokens';
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const user = useSessionStore((s) => s.user);
-  const [confirming, setConfirming] = useState(false);
-  const name = user ? `${user.firstName} ${user.lastName}` : 'Your account';
+  const profile = useProfile(user?.username ?? '');
+  const requests = useFriendRequests();
+  const incoming = (requests.data ?? []).filter((r) => r.direction === 'incoming').length;
 
   return (
     <TabScreen title="Profile">
-      <View style={styles.body}>
-        <Card>
-          <View style={styles.row}>
-            <Avatar name={name} uri={absoluteMediaUrl(user?.avatarUrl)} size={sizes.avatarLg} />
-            <View style={styles.identity}>
-              <Text variant="title" heading weight="bold" numberOfLines={1}>
-                {name}
-              </Text>
-              {user ? (
-                <Text tone="muted" numberOfLines={1}>
-                  @{user.username}
-                </Text>
-              ) : (
-                <Text tone="muted">Loading your details…</Text>
-              )}
-            </View>
-          </View>
-        </Card>
-        <Button
-          label="Sign out"
-          variant="secondary"
-          icon="log-out"
-          fullWidth
-          onPress={() => setConfirming(true)}
+      <ScrollView contentContainerStyle={styles.body}>
+        {profile.data ? (
+          <ProfileHeader profile={profile.data} />
+        ) : user ? (
+          <ProfileHeader
+            profile={{
+              id: user.id,
+              username: user.username,
+              firstName: user.firstName,
+              lastName: user.lastName,
+              nickname: user.nickname,
+              avatarUrl: user.avatarUrl,
+              createdAt: '',
+              postCount: 0,
+              totalUpvotes: 0,
+              communityCount: 0,
+            }}
+          />
+        ) : (
+          <Text tone="muted" style={styles.center}>
+            Loading your details...
+          </Text>
+        )}
+        <View style={styles.actions}>
+          <Button
+            label="Edit profile"
+            variant="secondary"
+            fullWidth
+            onPress={() => router.push('/edit-profile')}
+          />
+        </View>
+        <ListRow
+          title="Friends"
+          leading={<IconTile name="users" size={36} />}
+          trailing={incoming > 0 ? <Badge label={`${incoming} new`} /> : undefined}
+          chevron
+          onPress={() => router.push('/friends')}
+        />
+        <ListRow
+          title="Settings"
+          leading={<IconTile name="settings" size={36} />}
+          chevron
+          onPress={() => router.push('/settings')}
         />
         {__DEV__ ? (
-          <Link href="/gallery">
+          <Link href="/gallery" style={styles.dev}>
             <Text tone="primary" weight="semibold">
               Open design gallery
             </Text>
           </Link>
         ) : null}
-      </View>
-      <ConfirmSheet
-        visible={confirming}
-        onClose={() => setConfirming(false)}
-        onConfirm={() => {
-          setConfirming(false);
-          void signOutAndClear();
-        }}
-        title="Sign out?"
-        message="You will need to sign in again to use Gather on this device."
-        confirmLabel="Sign out"
-        destructive
-      />
+      </ScrollView>
     </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { padding: spacing.lg, gap: spacing.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  identity: { flex: 1, gap: spacing.xs },
+  body: { paddingBottom: spacing.huge },
+  center: { textAlign: 'center', padding: spacing.xl },
+  actions: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  dev: { padding: spacing.lg },
 });

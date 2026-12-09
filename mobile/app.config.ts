@@ -64,6 +64,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'expo-video',
+    ['expo-notifications', { defaultChannel: 'default' }],
     'expo-sharing',
     [
       'expo-splash-screen',
@@ -73,5 +74,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ['expo-build-properties', { android: { usesCleartextTraffic: VARIANT !== 'production' } }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
-  extra: { appVariant: VARIANT },
+  // The EAS project id is needed to obtain push tokens. Set EAS_PROJECT_ID after `eas init` (see docs/PUSH_SETUP.md).
+  extra: {
+    appVariant: VARIANT,
+    ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
+  },
 });

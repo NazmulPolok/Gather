@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
+import { absoluteMediaUrl } from '@/api/media';
+import { getAvatarPreset } from '@/features/chat/emoji/avatarPresets';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radii, sizes } from '@/theme/tokens';
 
@@ -30,7 +32,10 @@ export function Avatar({
   online?: boolean;
 }) {
   const { colors } = useTheme();
-  const hasImage = !!uri && /^https?:\/\//.test(uri);
+  // Accepts a raw server value: `preset:<name>`, a relative `/uploads/...` path, or an absolute URL.
+  const preset = getAvatarPreset(uri);
+  const imageUri = preset ? null : absoluteMediaUrl(uri);
+  const hasImage = !!imageUri;
   return (
     <View
       accessible
@@ -40,7 +45,7 @@ export function Avatar({
     >
       {hasImage ? (
         <Image
-          source={{ uri }}
+          source={{ uri: imageUri ?? undefined }}
           cachePolicy="disk"
           style={{
             width: size,
@@ -50,6 +55,23 @@ export function Avatar({
           }}
           transition={120}
         />
+      ) : preset ? (
+        <View
+          style={[
+            styles.fallback,
+            {
+              width: size,
+              height: size,
+              borderRadius: size / 2,
+              backgroundColor: preset.bg,
+              borderColor: preset.bg,
+            },
+          ]}
+        >
+          <Text fixedScale style={{ fontSize: size * 0.5, lineHeight: size * 0.62 }}>
+            {preset.emoji}
+          </Text>
+        </View>
       ) : (
         <View
           style={[

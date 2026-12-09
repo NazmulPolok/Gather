@@ -13,6 +13,7 @@ import {
 import { userMessage } from '@/api/errors';
 import type { Message } from '@/api/types/chat';
 import { useSessionStore } from '@/auth/sessionStore';
+import { useActiveChat } from '@/features/chat/activeChat';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { Screen } from '@/components/layout/Screen';
 import { Avatar } from '@/components/ui/Avatar';
@@ -74,8 +75,12 @@ export default function ConversationScreen() {
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
-      return () => setFocused(false);
-    }, []),
+      useActiveChat.getState().set(groupId);
+      return () => {
+        setFocused(false);
+        useActiveChat.getState().set(null);
+      };
+    }, [groupId]),
   );
   const appActive = useAppActive();
 

@@ -21,6 +21,8 @@ export function useUserSocket(): void {
     const refreshInbox = () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.inbox });
       void queryClient.invalidateQueries({ queryKey: queryKeys.groups });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.notifications });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.friendRequests });
     };
     const socket = new ReconnectingSocket({
       url: toWebSocketUrl(env.apiUrl, '/api/ws'),

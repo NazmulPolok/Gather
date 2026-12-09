@@ -25,6 +25,7 @@ from app.models.password_reset_otp import PasswordResetOTP
 from app.models.post import Post, PostReaction
 from app.models.user import User
 from app.schemas.auth import (
+    DeleteAccountRequest,
     ForgotPasswordRequestOTP,
     ForgotPasswordVerifyOTP,
     LoginRequest,
@@ -244,6 +245,22 @@ def refresh_token(
 @router.get("/me", response_model=UserResponse)
 def me(user: User = Depends(get_current_user)) -> User:
     return user
+
+
+@router.delete("/me", dependencies=[Depends(login_limit)])
+def delete_my_account(
+    payload: DeleteAccountRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Permanently delete the signed-in account after re-entering the password (see services/account.py)."""
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=403, detail="Incorrect password")
+    from app.services.account import delete_account
+
+    old_avatar = delete_account(db, user)
+    safe_delete_upload_file(AVATARS_DIR, old_avatar, "/uploads/avatars/")
+    return {"status": "deleted"}
 
 
 @router.post("/avatar", response_model=UserResponse)

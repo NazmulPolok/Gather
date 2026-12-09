@@ -9,6 +9,7 @@ class UserSettingsUpdate(BaseModel):
     who_can_send_friend_requests: str | None = Field(default=None, pattern="^(everyone|friends_of_friends)$")
     who_can_see_friends_list: str | None = Field(default=None, pattern="^(public|friends|only_me)$")
     post_notifications_enabled: bool | None = None
+    notification_previews: bool | None = None
     sound_enabled: bool | None = None
     language: str | None = Field(default=None, max_length=16)
     font_size: str | None = Field(default=None, pattern="^(standard|compact|comfortable)$")
@@ -21,6 +22,7 @@ class UserSettingsResponse(BaseModel):
     who_can_send_friend_requests: str = "everyone"
     who_can_see_friends_list: str = "public"
     post_notifications_enabled: bool = True
+    notification_previews: bool = True
     sound_enabled: bool = True
     language: str = "en"
     font_size: str = "standard"

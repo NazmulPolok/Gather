@@ -41,3 +41,13 @@ def test_cache_disabled_without_redis_url():
     assert cache.set("anything", "1") is False
     assert cache.generation("x") == 0
     cache.bump("x")  # must not raise
+
+
+def test_blocked_list_shows_only_people_i_blocked(client, alice, bob, carol):
+    client.post(f"/api/friends/block/{bob[1]['id']}", headers=alice[0])
+    mine = client.get("/api/friends/blocked", headers=alice[0]).json()
+    assert [u["username"] for u in mine] == ["bob"]
+    assert "email" not in mine[0]
+    assert client.get("/api/friends/blocked", headers=bob[0]).json() == []  # the blocked person sees nothing
+    client.post(f"/api/friends/unblock/{bob[1]['id']}", headers=alice[0])
+    assert client.get("/api/friends/blocked", headers=alice[0]).json() == []
