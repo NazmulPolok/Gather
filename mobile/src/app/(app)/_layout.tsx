@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OfflineBanner } from '@/components/ui/OfflineBanner';
 import { useOnline } from '@/hooks/useOnline';
+import { CartLoader } from '@/features/shop/CartLoader';
 import { PushRuntime } from '@/features/push/PushRuntime';
 import { useOutboxFlush } from '@/features/chat/useOutboxFlush';
 import { useUserSocket } from '@/realtime/useUserSocket';
@@ -23,6 +24,7 @@ export default function AppLayout() {
         </View>
       ) : null}
       <PushRuntime />
+      <CartLoader />
       <Stack screenOptions={{ headerShown: false }} />
     </View>
   );

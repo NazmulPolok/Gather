@@ -37,10 +37,10 @@ Status: Phase 1 audit (2026-12-09). Evidence is from `frontend/src/*` and `backe
 | Shorts | `videos/WatchView.tsx` | Simulated (same list as Watch, no short-form flag) | Defer | - | Phase 8 audit: no backend notion of a short. Not built. |
 | Watch category chips | `videos/WatchView.tsx` | Client-side filter on a fixed list | Defer | - | Channel category is real, but filtering loaded pages only would mislead. Sort (recent, most liked) is offered instead. |
 | Chunked upload progress, upload pause | `videos/WatchView.tsx` | Simulated (timers before one POST) | Drop | - | Mobile shows real byte progress of the single multipart upload. |
-| Shop browse, cart, checkout, orders, tracking | `shop/ShopView.tsx` | Backend (`shop.py`) | Port | 9 | v1.2; server computes prices |
-| Merchant dashboard, orders, inventory | `shop/ShopView.tsx` | Backend | Port | 9 | |
+| Shop browse, cart, checkout, orders, tracking | `shop/ShopView.tsx` | Backend (`shop.py`) | Port (done) | 9 | Built; COD only, server prices, no ratings. See SHOP.md |
+| Merchant dashboard, orders, inventory | `shop/ShopView.tsx` | Backend | Port (done) | 9 | Built, see SHOP.md |
 | Coupons validate | `shop/ShopView.tsx` | Backend route exists; merchant coupon store is localStorage | Defer | - | No promo field in v1 |
 | Staff, themes, apps, SaaS plan | `shop/ShopView.tsx` | localStorage only | Drop | - | |
-| Courier integrations, payouts | `shop/ShopView.tsx` | Backend routes exist; payout honesty unverified | Defer | - | Re-audit in Phase 9 |
-| Cart | `App.tsx` (`CART_KEY`) | localStorage only | Adapt (MMKV `cart:{userId}`) | 9 | |
+| Courier integrations, payouts | `shop/ShopView.tsx` | Backend routes exist; payout honesty unverified | Defer | - | Phase 9 audit: not built (no payout flow in the app; COD only) |
+| Cart | `App.tsx` (`CART_KEY`) | localStorage only | Adapt (MMKV `cart:{userId}`) | 9 | Done |
 | Theme preference | `App.tsx` | localStorage | Adapt (MMKV) | 2 | |

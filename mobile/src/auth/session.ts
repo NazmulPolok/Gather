@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { createAuthApi } from '@/api/endpoints/auth';
 import { createFeedApi } from '@/api/endpoints/feed';
 import { createSocialApi } from '@/api/endpoints/social';
+import { createShopApi } from '@/api/endpoints/shop';
 import { createWatchApi } from '@/api/endpoints/watch';
 import { createChatApi } from '@/api/endpoints/chat';
 import { isApiError } from '@/api/errors';
@@ -47,6 +48,7 @@ export const authApi = createAuthApi(http);
 export const feedApi = createFeedApi(http);
 export const socialApi = createSocialApi(http);
 export const watchApi = createWatchApi(http);
+export const shopApi = createShopApi(http);
 export const chatApi = createChatApi(http, () => useSessionStore.getState().user?.id ?? 0);
 
 // The refresh request itself must not wait on a refresh (that would deadlock), so it reads the token raw.

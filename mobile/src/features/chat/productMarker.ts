@@ -14,3 +14,18 @@ export function parseProductShare(body: string | null | undefined): ProductShare
   const [, name = '', price = '', imageUrl = ''] = match;
   return { name, price, imageUrl };
 }
+
+/**
+ * Builds the body the web app sends when sharing a product, byte for byte:
+ * `<emoji> [Product: NAME | $PRICE] - IMAGE_URL`. The parser splits on " | " and "]", so those two
+ * characters are replaced inside the name (the web has the same limitation and would mis-render them).
+ */
+export function buildProductShare(product: {
+  name: string;
+  price: number;
+  imageUrl: string;
+}): string {
+  const name = product.name.replace(/\s+/g, ' ').replace(/\|/g, '/').replace(/\]/g, ')').trim();
+  return `${MARKER_PREFIX} ${name} | $${product.price.toFixed(2)}] - ${product.imageUrl}`;
+}
+

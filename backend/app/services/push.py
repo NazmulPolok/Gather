@@ -35,6 +35,7 @@ from app.models.message import Message
 from app.models.notification import Notification
 from app.models.push import PushToken
 from app.models.settings import UserSettings
+from app.models.shop import Order, OrderItem, Product, Shop
 from app.models.user import User
 from app.services.visibility import is_blocked_between
 
@@ -204,5 +205,62 @@ def dispatch_notifications(notification_ids: list[int]) -> None:
             send_batches(db, pushes)
     except Exception:
         log.exception("push dispatch failed")
+    finally:
+        db.close()
+
+
+def _order_content(kind: str, order: Order, previews: bool) -> dict[str, Any]:
+    if kind == "new_order":
+        return {
+            "title": "New order",
+            "body": f"Order {order.order_code} was placed" if previews else "Open Gather to see it",
+            "data": {"type": "order", "role": "merchant", "orderCode": order.order_code},
+            "channelId": "shop",
+        }
+    return {
+        "title": "Order update",
+        "body": f"Order {order.order_code} is now {order.status}" if previews else "Open Gather to see it",
+        "data": {"type": "order", "role": "buyer", "orderCode": order.order_code},
+        "channelId": "shop",
+    }
+
+
+def dispatch_order_event(kind: str, order_id: int) -> None:
+    """Shop pushes: ``new_order`` goes to each merchant who sold an item in the order, ``status_changed``
+    to the buyer. Nobody is notified about their own action (a merchant buying from their own shop gets
+    nothing). Never raises."""
+    if kind not in ("new_order", "status_changed"):
+        return
+    db = SessionLocal()
+    try:
+        order = db.get(Order, order_id)
+        if order is None:
+            return
+        if kind == "new_order":
+            recipients = set(
+                db.scalars(
+                    select(Shop.owner_id)
+                    .join(Product, Product.shop_id == Shop.id)
+                    .join(OrderItem, OrderItem.product_id == Product.id)
+                    .where(OrderItem.order_id == order.id)
+                ).all()
+            )
+            recipients.discard(order.user_id)
+        else:
+            recipients = {order.user_id}
+        pushes: list[dict[str, Any]] = []
+        for user_id in sorted(recipients):
+            prefs = db.scalar(select(UserSettings).where(UserSettings.user_id == user_id))
+            previews = prefs.notification_previews if prefs is not None else True
+            content = _order_content(kind, order, previews)
+            tokens = db.scalars(
+                select(PushToken.token).where(PushToken.user_id == user_id, PushToken.disabled_at.is_(None))
+            ).all()
+            for token in tokens:
+                pushes.append({"to": token, "sound": "default", "priority": "high", **content})
+        if pushes:
+            send_batches(db, pushes)
+    except Exception:
+        log.exception("order push dispatch failed")
     finally:
         db.close()

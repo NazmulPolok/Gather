@@ -33,4 +33,15 @@ export const queryKeys = {
   watchPlaylists: ['watch-playlists'] as const,
   watchAnalytics: ['watch-analytics'] as const,
   videos: (ids: readonly number[]) => ['watch-videos', ...ids] as const,
+  products: (category: string, query: string, sort: string) =>
+    ['products', category, query, sort] as const,
+  product: (id: number) => ['product', id] as const,
+  storefront: (slug: string) => ['storefront', slug] as const,
+  storefrontProducts: (shopId: number) => ['storefront-products', shopId] as const,
+  myShop: ['my-shop'] as const,
+  myOrders: ['my-orders'] as const,
+  tracking: (code: string) => ['tracking', code] as const,
+  merchantOrders: ['merchant-orders'] as const,
+  merchantAnalytics: ['merchant-analytics'] as const,
+  merchantProducts: (shopId: number) => ['merchant-products', shopId] as const,
 };

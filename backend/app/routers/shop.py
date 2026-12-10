@@ -12,6 +12,7 @@ from app.core.media import MAX_IMAGE_SIZE, read_upload_limited_sync, validate_im
 from app.db.session import get_db
 from app.models.shop import CourierIntegration, Order, OrderItem, OrderTrackingEvent, Product, Shop
 from app.models.user import User
+from app.services import push
 from app.schemas.shop import (
     CouponValidateRequest,
     CouponValidateResponse,
@@ -502,6 +503,7 @@ def create_order(
 
     db.commit()
     db.refresh(order)
+    push.run(push.dispatch_order_event, "new_order", order.id)
 
     return OrderResponse(
         id=order.id,
@@ -707,9 +709,12 @@ def update_merchant_order_status(
             detail=f"Invalid status '{payload.status}'. Allowed: Processing, On the Way, Delivered.",
         )
 
+    previous_status = order.status
     order.status = normalized_status
     db.commit()
     db.refresh(order)
+    if normalized_status != previous_status:
+        push.run(push.dispatch_order_event, "status_changed", order.id)
 
     merchant_subtotal = sum(it.price * it.quantity for it in merchant_items)
     return MerchantOrderResponse(
