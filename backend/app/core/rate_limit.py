@@ -61,5 +61,6 @@ refresh_limit = UserRateLimiter(max_requests=20, window_seconds=60, name="refres
 message_limit = UserRateLimiter(max_requests=30, window_seconds=10, name="message")
 upload_limit = UserRateLimiter(max_requests=30, window_seconds=60, name="upload")
 friend_request_limit = UserRateLimiter(max_requests=30, window_seconds=60, name="friend_request")
+report_limit = UserRateLimiter(max_requests=20, window_seconds=60, name="report")
 
-ALL_LIMITERS = (login_limit, signup_limit, otp_limit, refresh_limit, join_limit, message_limit, upload_limit, friend_request_limit)
+ALL_LIMITERS = (login_limit, signup_limit, otp_limit, refresh_limit, join_limit, message_limit, upload_limit, friend_request_limit, report_limit)

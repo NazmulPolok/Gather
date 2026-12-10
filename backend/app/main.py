@@ -12,7 +12,7 @@ from app.core.media import ATTACHMENT_EXTENSIONS
 from app.core.storage import UPLOAD_ROOT, public_url_for
 from app.core import realtime as _realtime_hooks  # noqa: F401  (registers notification push hooks)
 from app.core import push_hooks as _push_hooks  # noqa: F401  (schedules Expo pushes for new notifications)
-from app.routers import auth, e2ee, feed, friends, groups, health, members, messages, notifications, push, realtime, settings as app_settings, shop, watch
+from app.routers import auth, e2ee, feed, friends, groups, health, members, messages, notifications, push, realtime, reports, settings as app_settings, shop, watch
 
 from app.services.maintenance import run_periodic_maintenance
 
@@ -79,6 +79,7 @@ else:
     app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 app.include_router(health.router)
 app.include_router(push.router)
+app.include_router(reports.router)
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(groups.router, prefix="/api/groups", tags=["groups"])
 app.include_router(members.router, prefix="/api/groups", tags=["members"])

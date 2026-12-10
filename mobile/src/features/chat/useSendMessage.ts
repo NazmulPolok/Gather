@@ -143,5 +143,21 @@ export function useMessageActions(groupId: number) {
     [user, groupId, update, failureToast],
   );
 
-  return { send, retry, remove, react };
+  /** Saves new text for one of your messages. Returns whether the server accepted it. */
+  const edit = useCallback(
+    async (message: Message, body: string): Promise<boolean> => {
+      try {
+        const saved = await chatApi.editMessage(groupId, message.id, body);
+        update((list) => updateMessage(list, message.id, { body: saved.body, isEdited: true }));
+        void queryClient.invalidateQueries({ queryKey: queryKeys.inbox });
+        return true;
+      } catch (e) {
+        failureToast(e);
+        return false;
+      }
+    },
+    [groupId, queryClient, update, failureToast],
+  );
+
+  return { send, retry, remove, react, edit };
 }

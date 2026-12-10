@@ -1,0 +1,33 @@
+# Add the seeded product to the cart and place a cash-on-delivery order. Run seed.py first.
+appId: com.example.gather.dev
+env:
+  USERNAME: e2e_${RUN_ID}
+---
+- clearState
+- launchApp
+- runFlow:
+    file: ../subflows/sign-up.yaml
+- tapOn: "Shop"
+- extendedWaitUntil:
+    visible: "E2E Mug"
+    timeout: 15000
+- tapOn: "E2E Mug"
+- tapOn: "Add to cart"
+- tapOn:
+    text: "Back"
+    optional: true
+- tapOn: "Cart.*"
+- tapOn: "Checkout"
+- tapOn: "Full name"
+- inputText: "Test Runner"
+- tapOn: "Phone"
+- inputText: "01700000000"
+- tapOn: "Address"
+- inputText: "1 Test Street"
+- tapOn: "City"
+- inputText: "Dhaka"
+- hideKeyboard
+- tapOn: "Place order"
+- extendedWaitUntil:
+    visible: ".*[Oo]rder.*"
+    timeout: 15000

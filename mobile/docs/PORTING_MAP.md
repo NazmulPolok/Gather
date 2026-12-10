@@ -1,6 +1,6 @@
 # Porting Map (web to mobile)
 
-Status: Phase 1 audit (2026-12-09). Evidence is from `frontend/src/*` and `backend/app/routers/*`. Data source values: **Backend**, **localStorage only**, **Simulated**. Re-verify each row in the phase that builds it. Not checked against a live API (Docker was not running).
+Status as of Phase 10 (2026-12-10): rows marked Port were built in the phase shown, except the gap below; Drop and Defer rows were not built; see REGRESSION.md for how far each was verified. Message editing (own text messages, 15-minute window) and in-app reporting of messages, comments and accounts were added in Phase 10. Original audit: Phase 1 (2026-12-09). Evidence is from `frontend/src/*` and `backend/app/routers/*`. Data source values: **Backend**, **localStorage only**, **Simulated**. Re-verify each row in the phase that builds it. Not checked against a live API (Docker was not running).
 
 | Web feature | Web file | Data source | Mobile decision | Phase | Notes |
 |---|---|---|---|---|---|

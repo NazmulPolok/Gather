@@ -12,6 +12,8 @@ import type { CommunityInput, FeedScope, FeedSort, PostInput } from '../types/fe
 
 export const FEED_PAGE_SIZE = 20;
 
+const slugPath = (slug: string) => encodeURIComponent(slug);
+
 const FEED_TYPE: Record<FeedScope, string> = {
   all: 'all',
   following: 'following',
@@ -103,7 +105,7 @@ export function createFeedApi(http: HttpClient) {
 
     communities: async () => mapCommunities(await http.request('/api/feed/communities')),
     community: async (slug: string) =>
-      mapCommunity(await http.request(`/api/feed/communities/${encodeURIComponent(slug)}`)),
+      mapCommunity(await http.request(`/api/feed/communities/${slugPath(slug)}`)),
     createCommunity: async (input: CommunityInput) =>
       mapCommunity(
         await http.request('/api/feed/communities', {
@@ -119,19 +121,21 @@ export function createFeedApi(http: HttpClient) {
         }),
       ),
     join: (slug: string) =>
-      http.request<{ status: string }>(`/api/feed/communities/${slug}/join`, { method: 'POST' }),
+      http.request<{ status: string }>(`/api/feed/communities/${slugPath(slug)}/join`, {
+        method: 'POST',
+      }),
     leave: (slug: string) =>
-      http.request<unknown>(`/api/feed/communities/${slug}/leave`, { method: 'POST' }),
+      http.request<unknown>(`/api/feed/communities/${slugPath(slug)}/leave`, { method: 'POST' }),
     deleteCommunity: (slug: string) =>
-      http.request<unknown>(`/api/feed/communities/${slug}`, { method: 'DELETE' }),
+      http.request<unknown>(`/api/feed/communities/${slugPath(slug)}`, { method: 'DELETE' }),
     requests: async (slug: string) =>
-      mapJoinRequests(await http.request(`/api/feed/communities/${slug}/requests`)),
+      mapJoinRequests(await http.request(`/api/feed/communities/${slugPath(slug)}/requests`)),
     approve: (slug: string, userId: number) =>
-      http.request<unknown>(`/api/feed/communities/${slug}/requests/${userId}/approve`, {
+      http.request<unknown>(`/api/feed/communities/${slugPath(slug)}/requests/${userId}/approve`, {
         method: 'POST',
       }),
     reject: (slug: string, userId: number) =>
-      http.request<unknown>(`/api/feed/communities/${slug}/requests/${userId}/reject`, {
+      http.request<unknown>(`/api/feed/communities/${slugPath(slug)}/requests/${userId}/reject`, {
         method: 'POST',
       }),
   };

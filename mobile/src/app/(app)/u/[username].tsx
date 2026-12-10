@@ -21,6 +21,7 @@ import { useUserPosts } from '@/features/feed/queries';
 import { PersonRow } from '@/features/social/PersonRow';
 import { ProfileHeader } from '@/features/social/ProfileHeader';
 import { useFriendAction, useProfile, useUserFriends } from '@/features/social/queries';
+import { ReportSheet, type ReportTarget } from '@/features/report/ReportSheet';
 import { isValidUsername } from '@/lib/links';
 import { spacing } from '@/theme/tokens';
 
@@ -48,6 +49,7 @@ function ProfileContent({ username }: { username: string }) {
   const act = useFriendAction();
   const [tab, setTab] = useState<Tab>('posts');
   const posts = useUserPosts(username);
+  const [reportFor, setReportFor] = useState<ReportTarget>(null);
   const [confirm, setConfirm] = useState<'block' | 'unfriend' | null>(null);
   const [opening, setOpening] = useState(false);
 
@@ -159,6 +161,13 @@ function ProfileContent({ username }: { username: string }) {
                   onPress={() => setConfirm('block')}
                 />
               )}
+              <Button
+                label="Report account"
+                variant="ghost"
+                icon="flag"
+                fullWidth
+                onPress={() => setReportFor({ type: 'user', id: targetId })}
+              />
             </View>
           )}
           <View style={styles.tabs}>
@@ -204,6 +213,7 @@ function ProfileContent({ username }: { username: string }) {
           )}
         </ScrollView>
       )}
+      <ReportSheet target={reportFor} onClose={() => setReportFor(null)} />
       <ConfirmSheet
         visible={confirm !== null}
         onClose={() => setConfirm(null)}

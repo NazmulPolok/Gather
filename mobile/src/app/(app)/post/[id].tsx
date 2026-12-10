@@ -12,6 +12,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
 import { PostCard } from '@/features/feed/PostCard';
+import { ReportSheet, type ReportTarget } from '@/features/report/ReportSheet';
 import { useAddComment, useComments, useDeleteComment, usePost } from '@/features/feed/queries';
 import { formatInboxTime } from '@/lib/time';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -29,6 +30,7 @@ export default function PostDetailScreen() {
   const add = useAddComment(id);
   const del = useDeleteComment(id);
   const [text, setText] = useState('');
+  const [reportFor, setReportFor] = useState<ReportTarget>(null);
   const canSend = text.trim().length > 0 && text.length <= MAX;
 
   const send = () => {
@@ -93,10 +95,18 @@ export default function PostDetailScreen() {
                   onPress={() => del.mutate(item.id)}
                 />
               ) : null}
+              {item.author.userId !== meId && !item.pending ? (
+                <IconButton
+                  icon="flag"
+                  label={`Report comment by ${item.author.name}`}
+                  onPress={() => setReportFor({ type: 'comment', id: item.id })}
+                />
+              ) : null}
             </View>
           )}
         />
       )}
+      <ReportSheet target={reportFor} onClose={() => setReportFor(null)} />
       {post.data ? (
         <View
           style={[styles.composer, { borderTopColor: colors.line, backgroundColor: colors.paper }]}

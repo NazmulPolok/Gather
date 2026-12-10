@@ -1,0 +1,20 @@
+# Create a post in the seeded open space (no need to join it first). Run seed.py first.
+appId: com.example.gather.dev
+env:
+  USERNAME: e2e_${RUN_ID}
+---
+- clearState
+- launchApp
+- runFlow:
+    file: ../subflows/sign-up.yaml
+- tapOn: "Feed"
+- tapOn: "Post"
+- tapOn: "Choose a space"
+- tapOn: "E2E Space"
+- tapOn: "What's on your mind?"
+- inputText: "Posted by Maestro ${RUN_ID}"
+- hideKeyboard
+- tapOn: "Post"
+- extendedWaitUntil:
+    visible: "Posted by Maestro ${RUN_ID}"
+    timeout: 15000

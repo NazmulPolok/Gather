@@ -1170,7 +1170,7 @@ def report_post(
     )
     db.add(interaction)
     db.commit()
-    return {"status": "reported", "message": "Thank you for reporting. Our moderation team will review this."}
+    return {"status": "reported", "message": "Thank you. Your report was recorded for review. Nothing is removed automatically."}
 
 
 @router.post("/feed/posts/{post_id}/notifications")

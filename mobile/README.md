@@ -21,8 +21,23 @@ Cleartext HTTP is enabled only for `development` and `preview` variants (`APP_VA
 
 ## Checks
 
-`npx tsc --noEmit`, `npx expo lint`, `npx expo-doctor`, `npx expo export --platform android`.
+`npm run verify` runs the type check, lint, tests with the coverage gate and `expo-doctor`. Also run `npx expo export --platform android` (CI exports both platforms).
+
+- `npm run test:coverage`: Jest with a gate on `lib`, `api`, `auth`, `config`, `realtime` and the small stores.
+- `contract/openapi.json` is a snapshot of the backend schema; `src/__tests__/openapi-contract.test.ts` checks that every request the app builds exists in it. Refresh it from the repo root with `backend/.venv/Scripts/python.exe mobile/scripts/export-openapi.py` (macOS and Linux: `backend/.venv/bin/python`).
+- `e2e/`: Maestro flows (see `e2e/README.md`; not yet run).
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| `docs/ARCHITECTURE.md` | Layers, navigation, data flow, realtime and push diagrams |
+| `docs/RELEASE_RUNBOOK.md` | EAS profiles, signing, store submission, CI, backend production checklist |
+| `docs/STORE_COMPLIANCE.md` | UGC, account deletion, data safety mapping, permissions, store copy |
+| `docs/SECURITY_REVIEW.md`, `docs/PERFORMANCE.md`, `docs/ACCESSIBILITY.md` | Phase 10 audits |
+| `docs/REGRESSION.md`, `docs/RELEASE_CANDIDATE.md` | Feature status table and open risks |
+| `docs/PORTING_MAP.md`, `docs/WATCH.md`, `docs/SHOP.md`, `docs/PUSH_SETUP.md`, `docs/API_CONTRACT.md` | Feature scope and setup |
 
 ## Before any store build
 
-Replace the placeholder identifier `com.example.gather` in `app.config.ts`.
+Replace the placeholder identifier `com.example.gather` in `app.config.ts`, set the legal links in `.env.example`'s last block, and follow `docs/RELEASE_RUNBOOK.md`.

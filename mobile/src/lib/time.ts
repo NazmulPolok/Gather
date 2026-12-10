@@ -1,4 +1,8 @@
-import { format, isSameDay, isSameYear, differenceInCalendarDays, parseISO } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
+import { format } from 'date-fns/format';
+import { isSameDay } from 'date-fns/isSameDay';
+import { isSameYear } from 'date-fns/isSameYear';
+import { parseISO } from 'date-fns/parseISO';
 
 /** The backend sends UTC timestamps; some may lack a zone designator, so treat those as UTC. */
 export function parseServerDate(iso: string): Date {

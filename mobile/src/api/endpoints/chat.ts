@@ -148,6 +148,15 @@ export function createChatApi(http: HttpClient, selfId: () => number) {
     unblock: (userId: number) =>
       http.request<unknown>(`/api/friends/unblock/${userId}`, { method: 'POST' }),
 
+    editMessage: async (groupId: number, messageId: number, body: string): Promise<Message> =>
+      mapMessage(
+        await http.request(`/api/groups/${groupId}/messages/${messageId}`, {
+          method: 'PATCH',
+          body: { body },
+        }),
+        selfId(),
+      ),
+
     deleteMessage: (groupId: number, messageId: number) =>
       http.request<{ status: string }>(`/api/groups/${groupId}/messages/${messageId}`, {
         method: 'DELETE',

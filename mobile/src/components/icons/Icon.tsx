@@ -1,61 +1,59 @@
-import {
-  Archive,
-  Ban,
-  Bell,
-  BellOff,
-  Bookmark,
-  Camera,
-  Check,
-  CheckCheck,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  Clock,
-  Copy,
-  Download,
-  Ellipsis,
-  Eye,
-  EyeOff,
-  FileText,
-  Flag,
-  Forward,
-  Globe,
-  Heart,
-  House,
-  Image,
-  Info,
-  Lock,
-  LogOut,
-  MessageCircle,
-  Mic,
-  Moon,
-  Newspaper,
-  Pause,
-  Pencil,
-  Pin,
-  CirclePlay,
-  Plus,
-  Reply,
-  Search,
-  Send,
-  Settings,
-  Share2,
-  ShoppingBag,
-  Smartphone,
-  Smile,
-  Sun,
-  ThumbsUp,
-  Trash2,
-  TriangleAlert,
-  User,
-  Users,
-  Video,
-  WifiOff,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import Archive from 'lucide-react-native/icons/archive';
+import Ban from 'lucide-react-native/icons/ban';
+import Bell from 'lucide-react-native/icons/bell';
+import BellOff from 'lucide-react-native/icons/bell-off';
+import Bookmark from 'lucide-react-native/icons/bookmark';
+import Camera from 'lucide-react-native/icons/camera';
+import Check from 'lucide-react-native/icons/check';
+import CheckCheck from 'lucide-react-native/icons/check-check';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import ChevronLeft from 'lucide-react-native/icons/chevron-left';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import CircleAlert from 'lucide-react-native/icons/circle-alert';
+import CircleCheck from 'lucide-react-native/icons/circle-check';
+import Clock from 'lucide-react-native/icons/clock';
+import Copy from 'lucide-react-native/icons/copy';
+import Download from 'lucide-react-native/icons/download';
+import Ellipsis from 'lucide-react-native/icons/ellipsis';
+import Eye from 'lucide-react-native/icons/eye';
+import EyeOff from 'lucide-react-native/icons/eye-off';
+import FileText from 'lucide-react-native/icons/file-text';
+import Flag from 'lucide-react-native/icons/flag';
+import Forward from 'lucide-react-native/icons/forward';
+import Globe from 'lucide-react-native/icons/globe';
+import Heart from 'lucide-react-native/icons/heart';
+import House from 'lucide-react-native/icons/house';
+import Image from 'lucide-react-native/icons/image';
+import Info from 'lucide-react-native/icons/info';
+import Lock from 'lucide-react-native/icons/lock';
+import LogOut from 'lucide-react-native/icons/log-out';
+import MessageCircle from 'lucide-react-native/icons/message-circle';
+import Mic from 'lucide-react-native/icons/mic';
+import Moon from 'lucide-react-native/icons/moon';
+import Newspaper from 'lucide-react-native/icons/newspaper';
+import Pause from 'lucide-react-native/icons/pause';
+import Pencil from 'lucide-react-native/icons/pencil';
+import Pin from 'lucide-react-native/icons/pin';
+import CirclePlay from 'lucide-react-native/icons/circle-play';
+import Plus from 'lucide-react-native/icons/plus';
+import Reply from 'lucide-react-native/icons/reply';
+import Search from 'lucide-react-native/icons/search';
+import Send from 'lucide-react-native/icons/send';
+import Settings from 'lucide-react-native/icons/settings';
+import Share2 from 'lucide-react-native/icons/share-2';
+import ShoppingBag from 'lucide-react-native/icons/shopping-bag';
+import Smartphone from 'lucide-react-native/icons/smartphone';
+import Smile from 'lucide-react-native/icons/smile';
+import Sun from 'lucide-react-native/icons/sun';
+import ThumbsUp from 'lucide-react-native/icons/thumbs-up';
+import Trash2 from 'lucide-react-native/icons/trash-2';
+import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
+import User from 'lucide-react-native/icons/user';
+import Users from 'lucide-react-native/icons/users';
+import Video from 'lucide-react-native/icons/video';
+import WifiOff from 'lucide-react-native/icons/wifi-off';
+import X from 'lucide-react-native/icons/x';
+import type { LucideIcon } from 'lucide-react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
 import { sizes } from '@/theme/tokens';

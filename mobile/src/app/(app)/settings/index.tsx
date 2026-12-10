@@ -22,6 +22,7 @@ import {
   type PushState,
 } from '@/features/push/pushToken';
 import { signOutUser } from '@/features/push/signOut';
+import { legal } from '@/config/legal';
 import { useSettings } from '@/features/social/queries';
 import { useThemePreference, type ThemePreference } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
@@ -150,7 +151,34 @@ export default function SettingsScreen() {
 
         <Section title="About" />
         <ListRow title="Version" subtitle={Constants.expoConfig?.version ?? '1.0.0'} />
-        <ListRow title="Terms and Privacy" subtitle="Links are added before release" disabled />
+        {legal.privacyUrl || legal.termsUrl || legal.supportEmail ? (
+          <>
+            {legal.privacyUrl ? (
+              <ListRow
+                title="Privacy Policy"
+                chevron
+                onPress={() => void Linking.openURL(legal.privacyUrl!)}
+              />
+            ) : null}
+            {legal.termsUrl ? (
+              <ListRow
+                title="Terms of Service"
+                chevron
+                onPress={() => void Linking.openURL(legal.termsUrl!)}
+              />
+            ) : null}
+            {legal.supportEmail ? (
+              <ListRow
+                title="Contact support"
+                subtitle={legal.supportEmail}
+                chevron
+                onPress={() => void Linking.openURL(`mailto:${legal.supportEmail}`)}
+              />
+            ) : null}
+          </>
+        ) : (
+          <ListRow title="Terms and Privacy" subtitle="Links are added before release" disabled />
+        )}
 
         <Section title="Account" />
         <ListRow title={`Signed in as @${user?.username ?? ''}`} />

@@ -1,0 +1,12 @@
+# Signs in with an existing account. Needs ${USERNAME}.
+appId: com.example.gather.dev
+---
+- tapOn: "Email"
+- inputText: ${USERNAME}@gathertest.com
+- tapOn: "Password"
+- inputText: "E2e-Passw0rd!"
+- hideKeyboard
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Chats"
+    timeout: 20000

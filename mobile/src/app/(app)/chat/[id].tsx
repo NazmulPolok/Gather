@@ -52,7 +52,11 @@ import {
   takePhoto,
   type PickResult,
 } from '@/features/chat/pickers';
+import { EditMessageSheet } from '@/features/chat/EditMessageSheet';
+import { canEditMessage } from '@/features/chat/editRules';
 import { ReactionsSheet } from '@/features/chat/ReactionsSheet';
+import { ReportSheet, type ReportTarget } from '@/features/report/ReportSheet';
+import { canReportMessage } from '@/features/report/reportLogic';
 import { hasUploadJob, useAttachmentSender } from '@/features/chat/useSendAttachment';
 import { VideoViewer } from '@/features/chat/VideoViewer';
 import { absoluteMediaUrl } from '@/api/media';
@@ -99,6 +103,8 @@ export default function ConversationScreen() {
   const [deleteFor, setDeleteFor] = useState<Message | null>(null);
   const [forwardFor, setForwardFor] = useState<Message | null>(null);
   const [reactionsFor, setReactionsFor] = useState<Message | null>(null);
+  const [editFor, setEditFor] = useState<Message | null>(null);
+  const [reportFor, setReportFor] = useState<ReportTarget>(null);
   const [imageFor, setImageFor] = useState<Message | null>(null);
   const [videoFor, setVideoFor] = useState<Message | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
@@ -320,6 +326,16 @@ export default function ConversationScreen() {
               },
             ]
           : []),
+        ...(canEditMessage(menuFor)
+          ? [
+              {
+                key: 'edit',
+                label: 'Edit',
+                icon: 'edit' as const,
+                onPress: () => setEditFor(menuFor),
+              },
+            ]
+          : []),
         ...(menuFor.id > 0 && canPin
           ? [
               {
@@ -357,6 +373,16 @@ export default function ConversationScreen() {
                 label: 'Share file',
                 icon: 'share' as const,
                 onPress: () => void shareFile(menuFor),
+              },
+            ]
+          : []),
+        ...(canReportMessage(menuFor)
+          ? [
+              {
+                key: 'report',
+                label: 'Report',
+                icon: 'flag' as const,
+                onPress: () => setReportFor({ type: 'message', id: menuFor.id }),
               },
             ]
           : []),
@@ -595,6 +621,8 @@ export default function ConversationScreen() {
       />
       <ForwardSheet message={forwardFor} onClose={() => setForwardFor(null)} />
       <ReactionsSheet message={reactionsFor} onClose={() => setReactionsFor(null)} />
+      <EditMessageSheet message={editFor} onClose={() => setEditFor(null)} onSave={actions.edit} />
+      <ReportSheet target={reportFor} onClose={() => setReportFor(null)} />
       <ConfirmSheet
         visible={!!deleteFor}
         onClose={() => setDeleteFor(null)}

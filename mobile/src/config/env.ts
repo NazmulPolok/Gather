@@ -1,21 +1,17 @@
-import { z } from 'zod';
+import Constants from 'expo-constants';
 
-const schema = z.object({
-  apiUrl: z
-    .string()
-    .url()
-    .refine((u) => /^https?:\/\//.test(u), 'must start with http:// or https://')
-    .transform((u) => u.replace(/\/+$/, '')),
-});
+import { checkApiUrl } from './apiUrl';
 
 // EXPO_PUBLIC_* must be referenced statically so Metro can inline it.
-const parsed = schema.safeParse({ apiUrl: process.env.EXPO_PUBLIC_API_URL });
+const rawUrl = process.env.EXPO_PUBLIC_API_URL;
+const variant = String(Constants.expoConfig?.extra?.appVariant ?? 'development');
 
-if (!parsed.success) {
+const problems = checkApiUrl(rawUrl, variant);
+if (problems.length > 0 || !rawUrl) {
   throw new Error(
-    `Invalid app environment: ${parsed.error.issues.map((i) => i.message).join('; ')}. ` +
+    `Invalid app environment: ${problems.join('; ')}. ` +
       'Copy .env.example to .env and set EXPO_PUBLIC_API_URL.',
   );
 }
 
-export const env = parsed.data;
+export const env = { apiUrl: rawUrl.replace(/\/+$/, '') };

@@ -1,0 +1,23 @@
+# Start a direct chat with the seeded peer and send a message. Run seed.py first.
+appId: com.example.gather.dev
+env:
+  USERNAME: e2e_${RUN_ID}
+---
+- clearState
+- launchApp
+- runFlow:
+    file: ../subflows/sign-up.yaml
+- tapOn: "New chat"
+- tapOn: "Search people by name or username"
+- inputText: "e2e_peer"
+- extendedWaitUntil:
+    visible: "Pat E2E"
+    timeout: 10000
+- tapOn: "Pat E2E"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 15000
+- tapOn: "Message"
+- inputText: "Hi Pat"
+- tapOn: "Send message"
+- assertVisible: "Hi Pat"

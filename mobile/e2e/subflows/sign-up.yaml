@@ -1,0 +1,19 @@
+# Creates a brand-new account and lands on the main tabs. Needs ${USERNAME}; email derives from it.
+appId: com.example.gather.dev
+---
+- tapOn: "Create an account"
+- tapOn: "First name"
+- inputText: "Test"
+- tapOn: "Last name"
+- inputText: "Runner"
+- tapOn: "Username"
+- inputText: ${USERNAME}
+- tapOn: "Email"
+- inputText: ${USERNAME}@gathertest.com
+- tapOn: "Password"
+- inputText: "E2e-Passw0rd!"
+- hideKeyboard
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Chats"
+    timeout: 20000

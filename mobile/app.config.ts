@@ -8,6 +8,11 @@ const VARIANT: Variant =
 
 // Placeholder identifiers: MUST be replaced before any store build (see mobile/README.md).
 const BASE_ID = 'com.example.gather';
+
+// Production web domain for verified app links (for example `gather.example.org`). Unset until the web app has
+// a final domain; then the Android intent filter and iOS associated domain below switch on. The matching
+// `assetlinks.json` and `apple-app-site-association` files must be served from that domain (docs/RELEASE_RUNBOOK.md).
+const APP_LINK_HOST = process.env.APP_LINK_HOST?.trim() || null;
 const SUFFIX: Record<Variant, string> = {
   development: '.dev',
   preview: '.preview',
@@ -31,6 +36,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: `${BASE_ID}${SUFFIX[VARIANT]}`,
     supportsTablet: true,
+    ...(APP_LINK_HOST ? { associatedDomains: [`applinks:${APP_LINK_HOST}`] } : {}),
   },
   android: {
     package: `${BASE_ID}${SUFFIX[VARIANT]}`,
@@ -42,6 +48,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    ...(APP_LINK_HOST
+      ? {
+          intentFilters: [
+            {
+              action: 'VIEW',
+              autoVerify: true,
+              data: [{ scheme: 'https', host: APP_LINK_HOST }],
+              category: ['BROWSABLE', 'DEFAULT'],
+            },
+          ],
+        }
+      : {}),
   },
   plugins: [
     'expo-router',
@@ -70,8 +88,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-splash-screen',
       { backgroundColor: '#2563eb', image: './assets/images/splash-icon.png', imageWidth: 76 },
     ],
-    // Cleartext HTTP is allowed only outside production (local backend over http).
-    ['expo-build-properties', { android: { usesCleartextTraffic: VARIANT !== 'production' } }],
+    [
+      'expo-build-properties',
+      {
+        android: {
+          // Cleartext HTTP is allowed only outside production (local backend over http).
+          usesCleartextTraffic: VARIANT !== 'production',
+          // R8 shrinking and resource shrinking apply to release builds only.
+          enableMinifyInReleaseBuilds: true,
+          enableShrinkResourcesInReleaseBuilds: true,
+        },
+      },
+    ],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   // The EAS project id is needed to obtain push tokens. Set EAS_PROJECT_ID after `eas init` (see docs/PUSH_SETUP.md).

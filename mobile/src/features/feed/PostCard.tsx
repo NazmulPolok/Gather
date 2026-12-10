@@ -148,7 +148,7 @@ function PostCardBase({ post, onEdit }: { post: Post; onEdit?: (post: Post) => v
           <Avatar name={post.author.name} uri={post.author.avatarUrl} size={40} />
         </Pressable>
         <View style={styles.flex}>
-          <Pressable onPress={openProfile}>
+          <Pressable onPress={openProfile} accessibilityRole="button">
             <Text weight="semibold" numberOfLines={1}>
               {post.author.name}
             </Text>

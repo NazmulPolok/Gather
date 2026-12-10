@@ -1,0 +1,22 @@
+# Sign up, create a group, send a message.
+appId: com.example.gather.dev
+env:
+  USERNAME: e2e_${RUN_ID}
+---
+- clearState
+- launchApp
+- runFlow:
+    file: ../subflows/sign-up.yaml
+- tapOn: "New chat"
+- tapOn: "New group"
+- tapOn: "Group name"
+- inputText: "E2E Group ${RUN_ID}"
+- hideKeyboard
+- tapOn: "Create group"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 15000
+- tapOn: "Message"
+- inputText: "Hello from Maestro"
+- tapOn: "Send message"
+- assertVisible: "Hello from Maestro"
