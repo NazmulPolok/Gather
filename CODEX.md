@@ -1196,3 +1196,39 @@ These entries summarize prior work and requests gathered before this maintenance
   - Cross-client acceptance (post on mobile and see it on web and the reverse, friend versus non-friend accounts) was not run by hand; the visibility rules are covered only by existing backend tests.
   - Moderation reachability: report, hide, snooze and block are in the post menu (block opens the author's profile where the confirm lives). Not exercised on a device.
 - **Git:** not committed.
+
+### 2026-12-10: Mobile progress review (read-only)
+
+- **Request:** overview of mobile development and phase status against `MOBILE_MASTER_PROMPT.md`.
+- **Result:** Phases 1 to 7 complete (v1.0 scope, committed through `c985312`); Phases 8 (Watch), 9 (Shop) and 10 (hardening and release) remain. Watch and Shop tabs are "Coming soon" stubs. No code changed.
+
+### 2026-12-10: Android toolchain setup for mobile (in progress)
+
+- **Installed:** Temurin JDK 17 (winget), Android Studio, SDK command-line tools, platform-tools, emulator, platform android-36, build-tools 36.0.0, system image `google_apis;x86_64` (licenses accepted). AVD `Pixel_API_36` created; WHPX acceleration works. User env vars set: `ANDROID_HOME`, `JAVA_HOME`, PATH additions. Gradle capped in `~/.gradle/gradle.properties` (`-Xmx3g`, 3 workers) after a low-memory kill.
+- **Backend:** `docker compose -f compose.yaml -f compose.local.yaml up -d db backend` works; `/health` 200, `/openapi.json` 200 (there is no `/api/health`).
+- **Build blocker:** `expo run:android` (dev build is required: MMKV and Nitro modules do not run in Expo Go) fails with the 260-character path limit in CMake/ninja (react-native-worklets, gesture-handler). `subst` drives do not work (Gradle mixes real and aliased roots). A short copy at `C:\gm\mobile` still exceeds the limit. Fix applied: `LongPathsEnabled=1` (HKLM, admin). **A reboot is required before rebuilding.**
+- **Note:** `C:\gm\mobile` is a throwaway copy made with robocopy; do not exclude `android` by name (it removes every library's `android` folder). After the reboot, build from the real repo path `mobile/` instead and delete `C:\gm`.
+- **Not done yet:** app not built or installed; Phases 1 to 7 not yet seen on the emulator.
+
+### 2026-12-10: Mobile Phase 8: Watch (video)
+
+- **Request:** "i will test it later, you can start phase 8" (the owner will test Phases 1 to 7 on the emulator themselves). Phases 1 to 7 were already committed (`c985312`).
+- **Backend:** no changes. Pre-phase checks: branch `feat/mobile-app`, backend `/health` 200.
+- **Audit findings (what the backend really supports; details in `mobile/docs/WATCH.md`):**
+  - Not real, so not built: dislike (web keeps it in local React state), quality ladder and HLS/DASH, captions and dubbing (`SAMPLE_SUBTITLES`), Live, Super Thanks (`POST` returns 501), Shorts (same list as Watch), chunked upload progress (timers before one POST), playlist reorder and rename (no endpoint), channel playlists (playlists are per user), thumbnails and durations (none stored), related-videos endpoint, server-side search, category filtering.
+  - Subscribing also creates or removes a community membership on the server, so subscribed channels show up in Spaces.
+  - Playlists, history and Watch Later return post ids only; mobile loads details per id (max 60) and drops 404s.
+  - The `@handle` is the community slug; shown only to admins, as on the web.
+  - Upload: whole file read into memory (250 MB cap) and ffmpeg transcode inside the request (180 s timeout, plain-copy fallback).
+- **Implemented (mobile):** Watch tab (video list with infinite scroll, sort Recent / Most liked, search over loaded videos, subscriptions chips, Library and Studio or Create channel entry); player screen (`expo-video`: fullscreen and PiP via native controls, speed 0.5x to 2x, like, share, Watch Later, add to playlist sheet with inline create, subscribe with bell level, description, flat comments with optimistic add and delete, more from the channel, report, edit and delete for owners); resume position and throttled history saves (15 s, on pause, background and leave); one view per session; "Play all" queues with autoplay of the next video; Library (History with clear, Watch Later, Playlists); playlist detail (remove item, delete, play all); channel page (Videos and About, subscribe, upload for admins); create channel (live debounced handle check, cropped 1:1 avatar and 16:9 cover with previews, category); channel customize (name, description, category, picture, cover) with Danger Zone (impact summary and typed `@handle`); Studio (KPIs and a top-videos bar chart from `/api/watch/analytics` with `react-native-svg`, content list per channel with edit and delete); upload (picker, size and type validation, real byte progress, 10 min timeout, cancel, retry, "processing" state, title, description, visibility); edit video.
+  - Feed API additions: `source` option on the feed query and on post creation, channel `category` in the community mapper and create call.
+  - `app.config.ts`: `expo-video` plugin now has `supportsPictureInPicture: true` (needs a new native build).
+- **Tests added:** `src/__tests__/phase8.test.ts` (45): history throttling and forced saves, resume position, one view per session, handle plan and debounce (fake timers), ownership gating, playlist membership and queue logic, upload rules and form validation, channel validation and delete impact, formatting, search, API mappers (including bad payloads).
+- **Verified (commands run in `mobile/`):** `npx tsc --noEmit` 0 errors; `npx expo lint` clean; `npx jest` 17 suites, 250 tests pass (205 before); `npx expo export --platform android` succeeds (one 9.3 MB Hermes bundle). `npx expo-doctor`: 19/20 — the failing check is `react-native` 0.88.1 installed vs 0.88.2 now expected by Expo (patch drift on Expo's side; not changed here, `npx expo install --check` would fix it and needs a native rebuild).
+- **Not verified / blocked:**
+  - **Nothing ran on a device or emulator** (the Android toolchain was installed this session, but the native build was still failing on the Windows path limit when work stopped; long paths were enabled and a reboot is pending). Playback, PiP, fullscreen, picker cropping, upload progress, keyboard behaviour and the manual QA script in `docs/WATCH.md` are untested.
+  - Cross-client acceptance (upload on mobile, watch on web, resume position) was not run.
+  - Upload of a large file and the server transcode were not exercised.
+- **Files added:** `mobile/src/api/{types/watch.ts, watchMappers.ts, endpoints/watch.ts}`, `mobile/src/lib/debounce.ts`, `mobile/src/features/watch/*` (logic, queries, player, cards, sheets, chart, pickers, hooks), `mobile/src/app/(app)/watch/*` (10 screens), `mobile/src/__tests__/phase8.test.ts`, `mobile/docs/WATCH.md`. **Changed:** `app.config.ts`, `api/{endpoints/feed.ts, feedMappers.ts, queryKeys.ts, types/feed.ts}`, `auth/session.ts`, `(tabs)/watch.tsx` (stub replaced), `docs/PORTING_MAP.md`.
+- **Git state:** `feat/mobile-app`, Phase 8 not committed. Unrelated working-tree change left in place: `mobile/package.json` `android` and `ios` scripts were rewritten to `expo run:android` / `expo run:ios` by an earlier native build attempt (revert with `git checkout mobile/package.json` if unwanted). Phase 7 is committed as `c985312` (its entry above still says "not committed").
+- **Follow-ups:** regenerate `API_CONTRACT.md`; decide on the `react-native` patch bump; build thumbnails and durations only if the backend stores them; move video transcoding out of the request (backend); delete the throwaway `C:\gm` copy and build from `mobile/` after the reboot.

@@ -24,6 +24,8 @@ export function createFeedApi(http: HttpClient) {
     feed: async (opts: {
       scope: FeedScope;
       sort: FeedSort;
+      /** Defaults to the news feed; `watch` returns Watch videos only. */
+      source?: 'feed' | 'watch';
       offset: number;
       communitySlug?: string;
       authorUsername?: string;
@@ -31,7 +33,7 @@ export function createFeedApi(http: HttpClient) {
       const q = new URLSearchParams({
         feed_type: FEED_TYPE[opts.scope],
         sort: opts.sort,
-        source: 'feed',
+        source: opts.source ?? 'feed',
         limit: String(FEED_PAGE_SIZE),
         offset: String(opts.offset),
       });
@@ -59,7 +61,7 @@ export function createFeedApi(http: HttpClient) {
             audience: input.audience,
             feeling: input.feeling,
             location: input.location,
-            source: 'feed',
+            source: input.source ?? 'feed',
           },
         }),
       ),
@@ -112,6 +114,7 @@ export function createFeedApi(http: HttpClient) {
             description: input.description,
             privacy_type: input.privacy,
             join_rule: input.joinRule,
+            category: input.category ?? 'General',
           },
         }),
       ),

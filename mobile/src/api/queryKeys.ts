@@ -24,4 +24,13 @@ export const queryKeys = {
   savedPosts: ['saved-posts'] as const,
   userPosts: (username: string) => ['user-posts', username.toLowerCase()] as const,
   userSearch: (query: string) => ['user-search', query] as const,
+  watchFeed: (sort: string) => ['watch-feed', sort] as const,
+  channelVideos: (slug: string) => ['watch-channel-videos', slug] as const,
+  relatedVideos: (slug: string) => ['watch-related', slug] as const,
+  watchSubscriptions: ['watch-subscriptions'] as const,
+  watchHistory: ['watch-history'] as const,
+  watchLater: ['watch-later'] as const,
+  watchPlaylists: ['watch-playlists'] as const,
+  watchAnalytics: ['watch-analytics'] as const,
+  videos: (ids: readonly number[]) => ['watch-videos', ...ids] as const,
 };

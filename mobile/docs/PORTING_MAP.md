@@ -27,11 +27,16 @@ Status: Phase 1 audit (2026-12-09). Evidence is from `frontend/src/*` and `backe
 | Save, hide, snooze, report, archive, trash | `feed/NewsFeed.tsx` | Backend | Port | 7 | Report and block are store requirements |
 | Stories | `feed/NewsFeed.tsx` (`gather_active_stories_v1`) | localStorage only | Defer | - | |
 | Events, memories | `feed/*` | localStorage only (verify) | Defer | - | |
-| Watch feed, player, comments | `videos/WatchView.tsx` | Backend (`source=watch`) | Port | 8 | v1.1 |
-| Subscriptions, history, later, playlists | `videos/WatchView.tsx` | Backend (`watch.py`) mirrored in localStorage | Port from backend | 8 | |
-| Channels, handle check, analytics | `videos/WatchView.tsx` | Backend (`watch.py`) | Port | 8 | Analytics to be checked for real aggregation |
-| Super Thanks | `videos/WatchView.tsx` | Backend endpoint exists, no payments | Drop | - | Not honest without payments |
+| Watch feed, player, comments | `videos/WatchView.tsx` | Backend (`source=watch`) | Port | 8 | **Done (Phase 8).** Single progressive file via `expo-video`; speed, fullscreen, PiP, resume. Comments are flat (no threads). No thumbnails or durations exist server-side, so cards show a play tile. |
+| Subscriptions, history, later, playlists | `videos/WatchView.tsx` | Backend (`watch.py`) mirrored in localStorage | Port from backend | 8 | **Done (Phase 8).** Server is the source of truth. Playlist reorder and rename are not possible (no endpoint). History keeps 100 items. |
+| Channels, handle check, analytics | `videos/WatchView.tsx` | Backend (`watch.py`) | Port | 8 | **Done (Phase 8).** Analytics are real totals plus the top 5 videos; no time series. Channel playlists do not exist (playlists are per user). |
+| Super Thanks | `videos/WatchView.tsx` | Backend endpoint exists, no payments (POST returns 501) | Drop | - | Not honest without payments. Not built (Phase 8 audit confirmed). |
 | Offline downloads, Live, memberships, Content ID | `videos/WatchView.tsx` | localStorage or Simulated | Drop | - | |
+| Dislike button | `videos/WatchView.tsx` | Simulated (local React state only) | Drop | - | Phase 8 audit: no backend notion. Not built. |
+| Quality ladder, HLS/DASH, captions, dubbing | `videos/WatchView.tsx` | Simulated (`SAMPLE_SUBTITLES`, fake menus) | Drop | - | Phase 8 audit: videos are one progressive MP4. Not built. |
+| Shorts | `videos/WatchView.tsx` | Simulated (same list as Watch, no short-form flag) | Defer | - | Phase 8 audit: no backend notion of a short. Not built. |
+| Watch category chips | `videos/WatchView.tsx` | Client-side filter on a fixed list | Defer | - | Channel category is real, but filtering loaded pages only would mislead. Sort (recent, most liked) is offered instead. |
+| Chunked upload progress, upload pause | `videos/WatchView.tsx` | Simulated (timers before one POST) | Drop | - | Mobile shows real byte progress of the single multipart upload. |
 | Shop browse, cart, checkout, orders, tracking | `shop/ShopView.tsx` | Backend (`shop.py`) | Port | 9 | v1.2; server computes prices |
 | Merchant dashboard, orders, inventory | `shop/ShopView.tsx` | Backend | Port | 9 | |
 | Coupons validate | `shop/ShopView.tsx` | Backend route exists; merchant coupon store is localStorage | Defer | - | No promo field in v1 |

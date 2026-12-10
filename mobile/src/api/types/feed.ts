@@ -18,6 +18,7 @@ export type Community = {
   bannerUrl: string | null;
   privacy: 'public' | 'private';
   joinRule: 'open' | 'approval';
+  category: string;
   memberCount: number;
   isMember: boolean;
   isAdmin: boolean;
@@ -75,6 +76,8 @@ export type PostInput = {
   audience: Audience;
   feeling: string | null;
   location: string | null;
+  /** `watch` publishes the post as a Watch video; default is the news feed. */
+  source?: 'feed' | 'watch';
 };
 
 export type CommunityInput = {
@@ -83,4 +86,5 @@ export type CommunityInput = {
   description: string | null;
   privacy: 'public' | 'private';
   joinRule: 'open' | 'approval';
+  category?: string;
 };

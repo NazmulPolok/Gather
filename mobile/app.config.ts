@@ -63,7 +63,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         savePhotosPermission: 'Gather saves photos and videos to your gallery when you ask it to.',
       },
     ],
-    'expo-video',
+    ['expo-video', { supportsPictureInPicture: true }],
     ['expo-notifications', { defaultChannel: 'default' }],
     'expo-sharing',
     [
